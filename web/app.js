@@ -112,7 +112,7 @@
           empty.className = 'empty-state';
           empty.textContent = state.searchQuery
             ? `No matches for "${state.searchQuery}".`
-            : 'No movies yet. Tap “Scan Library” above to index your movies folder.';
+            : 'No movies yet. Tap “Scan” above to index your movies folder.';
           section.appendChild(empty);
           return;
         }
@@ -278,7 +278,7 @@
     } catch (err) {
       toast(err.message);
     } finally {
-      if (btn) { btn.disabled = false; btn.textContent = 'Scan Library'; }
+      if (btn) { btn.disabled = false; btn.textContent = 'Scan'; }
     }
   }
 

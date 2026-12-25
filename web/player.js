@@ -254,8 +254,10 @@
   }
 
   function audioLabel(t) {
+    // Short labels so the selector stays readable at phone widths; the full
+    // track name is in the option title and the list itself when opened.
     const lang = (t.language || 'UND').toUpperCase();
-    const name = t.title ? `${lang} — ${t.title}` : lang;
+    const name = t.title ? `${lang} ${t.title}` : lang;
     return `${name} (${(t.codec || '').toUpperCase()}${t.channels ? ` ${t.channels}ch` : ''})`;
   }
 
@@ -263,11 +265,15 @@
     const list = audioTracks();
     audioSel.innerHTML = '';
     if (!list.length) {
-      audioSel.appendChild(makeOption('', 'Audio: —'));
+      audioSel.appendChild(makeOption('', 'Audio —'));
       audioSel.disabled = true;
       return;
     }
-    list.forEach((t) => audioSel.appendChild(makeOption(String(t.stream_index), `Audio: ${audioLabel(t)}`)));
+    list.forEach((t) => {
+      const opt = makeOption(String(t.stream_index), audioLabel(t));
+      opt.title = `Audio: ${audioLabel(t)}`;
+      audioSel.appendChild(opt);
+    });
     audioSel.value = currentAudioIndex != null ? String(currentAudioIndex) : '';
     audioSel.disabled = list.length <= 1;
   }
@@ -284,13 +290,15 @@
     subSel.innerHTML = '';
     const subs = movie.subtitles || [];
     if (!subs.length) {
-      subSel.appendChild(makeOption('', 'Subtitles: None'));
+      subSel.appendChild(makeOption('', 'No subs'));
       subSel.disabled = true;
       return;
     }
-    subSel.appendChild(makeOption('', 'Subtitles: Off'));
+    subSel.appendChild(makeOption('', 'Subs: Off'));
     subs.forEach((s) => {
-      subSel.appendChild(makeOption(s.id, `CC: ${s.label}`));
+      const opt = makeOption(s.id, s.label);
+      opt.title = `Subtitles: ${s.label}`;
+      subSel.appendChild(opt);
       const tr = document.createElement('track');
       tr.kind = 'subtitles';
       tr.src = s.url;
@@ -307,12 +315,12 @@
 
   function populateQualityMenu() {
     qualitySel.innerHTML = '';
-    qualitySel.appendChild(makeOption('original', plan && plan.method === 'direct_play' ? 'Quality: Original' : 'Quality: Auto (Original)'));
+    qualitySel.appendChild(makeOption('original', plan && plan.method === 'direct_play' ? 'Original' : 'Auto'));
     if (plan && plan.hls_available && detectCapabilities().supports_hls) {
-      qualitySel.appendChild(makeOption('hls', 'Quality: Adaptive HLS'));
+      qualitySel.appendChild(makeOption('hls', 'Adaptive'));
     }
     numericQualityOptions().forEach((h) => {
-      qualitySel.appendChild(makeOption(String(h), `Quality: ${h}p`));
+      qualitySel.appendChild(makeOption(String(h), `${h}p`));
     });
     qualitySel.value = currentQuality;
   }

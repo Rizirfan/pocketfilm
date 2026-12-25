@@ -1,6 +1,6 @@
 // PocketFilm Service Worker — Network-first for app shell so updates always load cleanly.
 // Explicitly bypasses large media streams, Range requests, and HLS segments.
-const CACHE_NAME = 'pocketfilm-shell-v5';
+const CACHE_NAME = 'pocketfilm-shell-v6';
 const APP_SHELL = [
   '/',
   '/index.html',
