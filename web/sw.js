@@ -1,6 +1,6 @@
-// PocketFilm Service Worker — Versioned app-shell cache only.
+// PocketFilm Service Worker — Network-first for app shell so updates always load cleanly.
 // Explicitly bypasses large media streams, Range requests, and HLS segments.
-const CACHE_NAME = 'pocketfilm-shell-v2';
+const CACHE_NAME = 'pocketfilm-shell-v3';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -35,7 +35,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Never cache media streams, remux, transcode, HLS segments, or byte-range requests.
+  // Never intercept or cache media streams, remux, transcode, HLS segments, or Range requests.
   if (
     req.headers.has('range') ||
     url.pathname.startsWith('/api/stream/') ||
@@ -44,12 +44,14 @@ self.addEventListener('fetch', (event) => {
     url.pathname.startsWith('/api/hls/') ||
     url.pathname.endsWith('.ts') ||
     url.pathname.endsWith('.mp4') ||
-    url.pathname.endsWith('.mkv')
+    url.pathname.endsWith('.mkv') ||
+    url.pathname.endsWith('.webm') ||
+    url.pathname.endsWith('.mov')
   ) {
     return;
   }
 
-  // Network-first for API metadata requests so library changes reflect immediately.
+  // Network-first for API metadata requests.
   if (url.pathname.startsWith('/api/')) {
     event.respondWith(
       fetch(req).catch(() =>
@@ -62,23 +64,22 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Stale-while-revalidate for app shell assets, with offline.html fallback for navigations.
+  // Network-first for HTML/CSS/JS so UI updates apply immediately; offline cache fallback.
   event.respondWith(
-    caches.match(req).then((cached) => {
-      const networkFetch = fetch(req)
-        .then((res) => {
-          if (res.ok && res.type === 'basic') {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
-          }
-          return res;
-        })
-        .catch(() => {
+    fetch(req)
+      .then((res) => {
+        if (res.ok && res.type === 'basic') {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+        }
+        return res;
+      })
+      .catch(() =>
+        caches.match(req).then((cached) => {
           if (cached) return cached;
           if (req.mode === 'navigate') return caches.match('/offline.html');
           return new Response('Offline', { status: 503 });
-        });
-      return cached || networkFetch;
-    })
+        })
+      )
   );
 });

@@ -13,6 +13,7 @@ use http::header::{
 };
 use http::HeaderName;
 use std::sync::Arc;
+use tower_http::compression::predicate::{NotForContentType, Predicate, SizeAbove};
 use tower_http::compression::CompressionLayer;
 use tower_http::limit::RequestBodyLimitLayer;
 use tower_http::trace::TraceLayer;
@@ -88,6 +89,12 @@ pub fn build_router(state: AppState) -> Router {
         .route("/admin/hls/:id", post(routes::admin::start_hls).get(routes::admin::hls_status))
         .route("/admin/preferences", put(routes::users::update_preferences));
 
+    let compress_predicate = SizeAbove::new(1024)
+        .and(NotForContentType::IMAGES)
+        .and(NotForContentType::const_new("video/"))
+        .and(NotForContentType::const_new("audio/"))
+        .and(NotForContentType::const_new("application/octet-stream"));
+
     Router::new()
         .nest("/api", api)
         .route("/", get(routes::static_files::index))
@@ -95,7 +102,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/player.html", get(routes::static_files::player))
         .route("/*path", get(routes::static_files::asset))
         .layer(RequestBodyLimitLayer::new(1024 * 1024)) // 1 MiB JSON request limit
-        .layer(CompressionLayer::new().gzip(true))
+        .layer(CompressionLayer::new().gzip(true).compress_when(compress_predicate))
         .layer(TraceLayer::new_for_http())
         .layer(middleware::from_fn_with_state(
             state.clone(),

@@ -202,17 +202,35 @@
     video.addEventListener('loadedmetadata', onReady);
   }
 
-  // Automatic recovery after temporary network interruptions.
+  // Automatic recovery & smart fallback (Direct Play -> Remux -> Transcode) on decode/network errors.
   video.addEventListener('error', () => {
-    if (!movie || retryCount >= 3) {
+    if (!movie || !plan) {
       spinner.hidden = true;
-      modeEl.textContent = 'Playback interrupted. Check connection and retry.';
+      modeEl.textContent = 'Unable to load movie.';
+      return;
+    }
+    const pos = video.currentTime || 0;
+    const src = video.currentSrc || '';
+    if (retryCount === 0 && src.includes('/api/stream/')) {
+      retryCount = 1;
+      modeEl.textContent = 'Direct Play unsupported — trying Remux…';
+      loadSource(`/api/remux/${encodeURIComponent(movie.id)}?start=${pos.toFixed(1)}`, 0, modeEl.textContent);
+      return;
+    }
+    if (retryCount === 1 && src.includes('/api/remux/')) {
+      retryCount = 2;
+      modeEl.textContent = 'Remux unsupported — switching to compatible stream…';
+      loadSource(`/api/transcode/${encodeURIComponent(movie.id)}?start=${pos.toFixed(1)}&max_height=720`, 0, modeEl.textContent);
+      return;
+    }
+    if (retryCount >= 3) {
+      spinner.hidden = true;
+      modeEl.textContent = 'Playback failed. Check connection or try another format.';
       return;
     }
     retryCount += 1;
-    const pos = video.currentTime || 0;
     modeEl.textContent = `Reconnecting (${retryCount}/3)…`;
-    setTimeout(() => loadSource(video.currentSrc || plan.stream_url, pos, modeEl.textContent), 1500 * retryCount);
+    setTimeout(() => loadSource(src || plan.stream_url, pos, modeEl.textContent), 1500 * retryCount);
   });
 
   video.addEventListener('waiting', () => { spinner.hidden = false; });
@@ -329,7 +347,8 @@
           $('#resume-banner').hidden = true;
           loadSource(plan.stream_url, 0, modeLabel);
         };
-        loadSource(plan.stream_url, 0, modeLabel);
+        modeEl.textContent = modeLabel;
+        spinner.hidden = true;
       }
     } catch (err) {
       titleEl.textContent = 'Playback Error';

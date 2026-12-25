@@ -52,9 +52,9 @@ async fn serve_rel(state: &AppState, rel: &str) -> AppResult<Response> {
         _ => mime_guess::from_path(&path).first_raw().unwrap_or("application/octet-stream"),
     };
 
-    let cache = if rel == "sw.js" || ext == "html" {
+    let cache = if rel == "sw.js" || matches!(ext, "html" | "js" | "css" | "webmanifest") {
         "no-cache"
-    } else if ext == "svg" || ext == "png" || ext == "webp" {
+    } else if matches!(ext, "svg" | "png" | "webp" | "jpg" | "jpeg") {
         "public, max-age=604800"
     } else {
         "public, max-age=3600"
