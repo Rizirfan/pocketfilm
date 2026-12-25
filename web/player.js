@@ -1,22 +1,20 @@
-// PocketFilm Player — Default player with audio, subtitle and quality selectors.
-// Defaults on load: last playback (saved progress) > Settings preferences > track marked default in the file.
+// PocketFilm Player — Default browser UI (native <video controls>).
+// This script only feeds the native player: playback plan, audio/subtitle/
+// quality/speed selectors with defaults from saved playback > preferences >
+// the file's default tracks, progress saving, and error fallback.
 // Playback is streamed only — there is intentionally no download control.
 (() => {
   'use strict';
 
   const $ = (s) => document.querySelector(s);
   const video = $('#video');
-  const shell = $('#player-shell');
-  const spinner = $('#spinner');
-  const seekInput = $('#seek-input');
-  const seekFill = $('#seek-fill');
-  const seekBuffer = $('#seek-buffer');
-  const timeReadout = $('#time-readout');
   const titleEl = $('#player-title');
   const modeEl = $('#player-mode');
+  const statusEl = $('#player-status');
   const audioSel = $('#sel-audio');
   const subSel = $('#sel-sub');
   const qualitySel = $('#sel-quality');
+  const speedSel = $('#sel-speed');
 
   const params = new URLSearchParams(location.search);
   const movieId = params.get('id');
@@ -25,7 +23,6 @@
   let movie = null;
   let plan = null;
   let prefs = null;
-  let idleTimer = null;
   let lastSavedPos = -1;
   let retryCount = 0;
   let currentQuality = 'original';
@@ -34,14 +31,8 @@
 
   const QUALITY_HEIGHTS = [1080, 720, 480, 360];
 
-  function formatTime(secs) {
-    if (!Number.isFinite(secs) || secs < 0) return '0:00';
-    const t = Math.floor(secs);
-    const h = Math.floor(t / 3600);
-    const m = Math.floor((t % 3600) / 60);
-    const s = t % 60;
-    const ss = String(s).padStart(2, '0');
-    return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+  function setStatus(msg) {
+    statusEl.textContent = msg || '';
   }
 
   function detectCapabilities() {
@@ -80,27 +71,6 @@
       supports_hdr10: Boolean(supports_hdr10),
       supports_hls,
     };
-  }
-
-  function wakeControls() {
-    shell.classList.remove('idle');
-    clearTimeout(idleTimer);
-    if (!video.paused) {
-      idleTimer = setTimeout(() => shell.classList.add('idle'), 3000);
-    }
-  }
-
-  function updatePlayIcon() {
-    $('#icon-play').innerHTML = video.paused
-      ? '<path d="M6 4l15 8-15 8z"/>'
-      : '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>';
-    const cp = $('#center-play');
-    if (cp) cp.hidden = !video.paused || !video.src;
-  }
-
-  function safePlay() {
-    const p = video.play();
-    if (p && typeof p.catch === 'function') p.catch(() => { updatePlayIcon(); });
   }
 
   function saveProgress(force = false) {
@@ -230,21 +200,27 @@
 
   function loadSource(src, seekTo = 0, label = '') {
     modeEl.textContent = label;
-    spinner.hidden = false;
+    setStatus('');
     video.src = src;
     video.load();
     const onReady = () => {
       video.removeEventListener('loadedmetadata', onReady);
+      if (video.videoWidth > 0 && video.videoHeight > 0) {
+        video.style.aspectRatio = `${video.videoWidth} / ${video.videoHeight}`;
+      }
       attachSubtitles();
       if (seekTo > 1 && !src.includes('start=')) {
         try { video.currentTime = seekTo; } catch {}
       }
-      video.play().catch(() => {});
+      // Best effort: browsers may block unmuted autoplay; the native
+      // controls stay visible so playback can be started with one tap.
+      const p = video.play();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
     };
     video.addEventListener('loadedmetadata', onReady);
   }
 
-  // ---- Audio / Subtitles / Quality selectors (always present in the default player) ----
+  // ---- Audio / Subtitles / Quality / Speed selectors (below the native player) ----
 
   function makeOption(value, label) {
     const opt = document.createElement('option');
@@ -254,8 +230,6 @@
   }
 
   function audioLabel(t) {
-    // Short labels so the selector stays readable at phone widths; the full
-    // track name is in the option title and the list itself when opened.
     const lang = (t.language || 'UND').toUpperCase();
     const name = t.title ? `${lang} ${t.title}` : lang;
     return `${name} (${(t.codec || '').toUpperCase()}${t.channels ? ` ${t.channels}ch` : ''})`;
@@ -329,7 +303,7 @@
     if (audioSel.value === '') return;
     currentAudioIndex = parseInt(audioSel.value, 10);
     const pos = video.currentTime || 0;
-    // An HLS ladder/enumerated quality can't carry a switched audio track: keep the chosen height, reload with audio.
+    // An HLS ladder carries a fixed audio track: keep the chosen height, reload with audio.
     const q = currentQuality === 'hls' ? 'original' : currentQuality;
     if (q !== currentQuality) { currentQuality = q; qualitySel.value = q; }
     loadPlanned(pos, q);
@@ -346,11 +320,14 @@
     loadPlanned(video.currentTime || 0, currentQuality);
   });
 
+  speedSel.addEventListener('change', () => {
+    video.playbackRate = parseFloat(speedSel.value);
+  });
+
   // Automatic recovery & smart fallback (Direct Play -> Remux -> Transcode) on decode/network errors.
   video.addEventListener('error', () => {
     if (!movie || !plan) {
-      spinner.hidden = true;
-      modeEl.textContent = 'Unable to load movie.';
+      setStatus('Unable to load movie.');
       return;
     }
     const pos = video.currentTime || 0;
@@ -370,8 +347,7 @@
       return;
     }
     if (retryCount >= 3) {
-      spinner.hidden = true;
-      modeEl.textContent = 'Playback failed. Check connection or try another format.';
+      setStatus('Playback failed. Check connection or try another format.');
       return;
     }
     retryCount += 1;
@@ -379,32 +355,9 @@
     setTimeout(() => loadSource(src || plan.stream_url, pos, modeEl.textContent), 1500 * retryCount);
   });
 
-  video.addEventListener('waiting', () => { spinner.hidden = false; });
-  video.addEventListener('playing', () => { spinner.hidden = true; retryCount = 0; updatePlayIcon(); wakeControls(); });
-  video.addEventListener('pause', () => { updatePlayIcon(); wakeControls(); saveProgress(true); });
-
-  video.addEventListener('timeupdate', () => {
-    const dur = video.duration || (movie && movie.duration_secs) || 0;
-    const cur = video.currentTime || 0;
-    if (dur > 0) {
-      seekFill.style.width = `${Math.min(100, (cur / dur) * 100)}%`;
-      seekInput.value = String(Math.round((cur / dur) * 1000));
-    }
-    timeReadout.textContent = `${formatTime(cur)} / ${formatTime(dur)}`;
-    saveProgress(false);
-
-    if (movie && movie.next_movie_id && dur > 60 && dur - cur <= 20) {
-      $('#next-banner').hidden = false;
-    }
-  });
-
-  video.addEventListener('progress', () => {
-    const dur = video.duration || 0;
-    if (dur > 0 && video.buffered.length > 0) {
-      const end = video.buffered.end(video.buffered.length - 1);
-      seekBuffer.style.width = `${Math.min(100, (end / dur) * 100)}%`;
-    }
-  });
+  video.addEventListener('playing', () => { retryCount = 0; setStatus(''); });
+  video.addEventListener('pause', () => saveProgress(true));
+  video.addEventListener('timeupdate', () => saveProgress(false));
 
   video.addEventListener('ended', () => {
     saveProgress(true);
@@ -413,50 +366,6 @@
     }
   });
 
-  // Controls
-  $('#btn-play').addEventListener('click', () => (video.paused ? safePlay() : video.pause()));
-  const centerPlay = $('#center-play');
-  if (centerPlay) centerPlay.addEventListener('click', () => { safePlay(); wakeControls(); });
-  video.addEventListener('click', () => {
-    if (shell.classList.contains('idle')) {
-      wakeControls();
-    } else {
-      video.paused ? safePlay() : video.pause();
-    }
-  });
-  $('#btn-back').addEventListener('click', () => { video.currentTime = Math.max(0, video.currentTime - 10); wakeControls(); });
-  $('#btn-fwd').addEventListener('click', () => { video.currentTime = Math.min(video.duration || 1e9, video.currentTime + 10); wakeControls(); });
-  $('#btn-mute').addEventListener('click', () => { video.muted = !video.muted; });
-  $('#vol-input').addEventListener('input', (e) => { video.volume = parseFloat(e.target.value); video.muted = video.volume === 0; });
-  $('#sel-speed').addEventListener('change', (e) => { video.playbackRate = parseFloat(e.target.value); });
-  seekInput.addEventListener('input', (e) => {
-    const dur = video.duration || (movie && movie.duration_secs) || 0;
-    if (dur > 0) video.currentTime = (parseFloat(e.target.value) / 1000) * dur;
-  });
-
-  function toggleFullscreen() {
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    else shell.requestFullscreen && shell.requestFullscreen().catch(() => {});
-  }
-  $('#btn-fullscreen-top').addEventListener('click', toggleFullscreen);
-
-  $('#next-play').addEventListener('click', () => {
-    if (movie && movie.next_movie_id) location.href = `/player.html?id=${encodeURIComponent(movie.next_movie_id)}`;
-  });
-  $('#next-cancel').addEventListener('click', () => { $('#next-banner').hidden = true; });
-
-  document.addEventListener('keydown', (e) => {
-    if (['INPUT', 'SELECT'].includes(document.activeElement && document.activeElement.tagName)) return;
-    if (e.key === ' ' || e.key === 'k') { e.preventDefault(); video.paused ? video.play() : video.pause(); }
-    else if (e.key === 'ArrowLeft' || e.key === 'j') video.currentTime = Math.max(0, video.currentTime - 10);
-    else if (e.key === 'ArrowRight' || e.key === 'l') video.currentTime = Math.min(video.duration || 1e9, video.currentTime + 10);
-    else if (e.key === 'f') toggleFullscreen();
-    else if (e.key === 'm') video.muted = !video.muted;
-    wakeControls();
-  });
-
-  shell.addEventListener('mousemove', wakeControls, { passive: true });
-  shell.addEventListener('touchstart', wakeControls, { passive: true });
   window.addEventListener('beforeunload', () => saveProgress(true));
   document.addEventListener('visibilitychange', () => { if (document.hidden) saveProgress(true); });
 
@@ -479,7 +388,7 @@
       });
       plan = await pRes.json();
 
-      // Preferences drive the defaults (audio/subtitle language, subtitles on/off, quality).
+      // Preferences drive the defaults (audio/subtitle language, subtitles on/off, quality/speed).
       try {
         const prefRes = await fetch('/api/preferences', { credentials: 'same-origin' });
         if (prefRes.ok) prefs = await prefRes.json();
@@ -492,7 +401,6 @@
 
       if (prefs && prefs.default_playback_speed) {
         video.playbackRate = prefs.default_playback_speed;
-        const speedSel = $('#sel-speed');
         if (Array.from(speedSel.options).some((o) => o.value === String(prefs.default_playback_speed))) {
           speedSel.value = String(prefs.default_playback_speed);
         }
@@ -502,30 +410,13 @@
       attachSubtitles();
       populateQualityMenu();
 
-      const modeLabel = plan.method === 'direct_play'
-        ? 'Direct Play'
-        : plan.method === 'remux' ? 'Direct Stream (Remux)' : 'Transcode';
-
+      // Resume where playback left off (no prompt in the default UI;
+      // append &start=0 to the player URL to start from the beginning).
       const savedPos = movie.progress && !movie.progress.completed ? movie.progress.position_secs : 0;
-      if (forceStartParam === '0' || savedPos < 10) {
-        loadPlanned(0);
-      } else {
-        $('#resume-text').textContent = `Resume from ${formatTime(savedPos)}?`;
-        $('#resume-banner').hidden = false;
-        $('#resume-yes').onclick = () => {
-          $('#resume-banner').hidden = true;
-          loadPlanned(savedPos);
-        };
-        $('#resume-no').onclick = () => {
-          $('#resume-banner').hidden = true;
-          loadPlanned(0);
-        };
-        modeEl.textContent = modeLabel;
-        spinner.hidden = true;
-      }
+      loadPlanned(forceStartParam === '0' ? 0 : savedPos);
     } catch (err) {
       titleEl.textContent = 'Playback Error';
-      modeEl.textContent = err.message;
+      setStatus(err.message);
     }
   }
 
