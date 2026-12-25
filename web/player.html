@@ -4,52 +4,27 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <title>Player — PocketFilm</title>
-  <script>
-    (function(){var t=localStorage.getItem('pf-theme');document.documentElement.dataset.theme=(t==='google'||t==='apple')?t:'apple';})();
-  </script>
-  <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/style.css">
+  <title>PocketFilm</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #000;
+      overflow: hidden;
+    }
+    video {
+      width: 100vw;
+      height: 100dvh;
+      display: block;
+      background: #000;
+      object-fit: contain;
+    }
+  </style>
 </head>
-<body class="player-body">
-  <main class="player-page">
-    <div class="player-head">
-      <a href="/#home" class="ctrl-btn" aria-label="Back to library">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m15 18-6-6 6-6"/></svg>
-      </a>
-      <div class="player-title-wrap">
-        <div id="player-title" class="player-title">Loading…</div>
-        <div id="player-mode" class="player-mode"></div>
-      </div>
-    </div>
-
-    <div class="video-stage">
-      <video id="video" class="native-video" controls controlslist="nodownload" playsinline webkit-playsinline preload="metadata"></video>
-    </div>
-
-    <div class="track-row">
-      <select id="sel-audio" class="ctrl-select" aria-label="Audio track" title="Audio track">
-        <option value="">Audio</option>
-      </select>
-      <select id="sel-sub" class="ctrl-select" aria-label="Subtitles" title="Subtitles">
-        <option value="">Subs: Off</option>
-      </select>
-      <select id="sel-quality" class="ctrl-select" aria-label="Quality" title="Quality">
-        <option value="original">Original</option>
-      </select>
-      <select id="sel-speed" class="ctrl-select" aria-label="Playback speed" title="Playback speed">
-        <option value="0.75">0.75x</option>
-        <option value="1" selected>1x</option>
-        <option value="1.25">1.25x</option>
-        <option value="1.5">1.5x</option>
-        <option value="2">2x</option>
-      </select>
-    </div>
-
-    <p id="player-status" class="player-status" role="status"></p>
-  </main>
-
+<body>
+  <video id="video" controls autoplay playsinline webkit-playsinline preload="metadata"></video>
   <script src="/player.js" defer></script>
 </body>
 </html>
