@@ -6,7 +6,7 @@ echo "[PocketFilm] Updating Termux packages..."
 pkg update -y && pkg upgrade -y
 
 echo "[PocketFilm] Installing Rust, FFmpeg, and utilities..."
-pkg install -y rust clang pkg-config openssl ffmpeg curl termux-api
+pkg install -y rust clang pkg-config openssl ffmpeg curl termux-api qrencode
 
 echo "[PocketFilm] Requesting shared storage access..."
 termux-setup-storage || true

@@ -30,15 +30,48 @@ if [ ! -x "$BIN" ]; then
   cargo build --release
 fi
 
+PORT="${POCKETFILM_PORT:-8080}"
+
+detect_wifi_ip() {
+  local ip=""
+  if command -v ip >/dev/null 2>&1; then
+    ip="$(ip -4 addr show wlan0 2>/dev/null | awk '/inet / {print $2}' | cut -d/ -f1 | head -n1 || true)"
+    if [ -z "$ip" ]; then
+      ip="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src") print $(i+1)}' | head -n1 || true)"
+    fi
+  fi
+  if [ -z "$ip" ] && command -v ifconfig >/dev/null 2>&1; then
+    ip="$(ifconfig wlan0 2>/dev/null | awk '/inet / {print $2}' | sed 's/addr://' | head -n1 || true)"
+  fi
+  echo "$ip"
+}
+
+detect_tailscale_ip() {
+  local ts_ip=""
+  if command -v tailscale >/dev/null 2>&1; then
+    ts_ip="$(tailscale ip -4 2>/dev/null | head -n1 || true)"
+  elif command -v ip >/dev/null 2>&1; then
+    ts_ip="$(ip -4 addr show tailscale0 2>/dev/null | awk '/inet / {print $2}' | cut -d/ -f1 | head -n1 || true)"
+  fi
+  echo "$ts_ip"
+}
+
+WIFI_IP="$(detect_wifi_ip)"
+TS_IP="$(detect_tailscale_ip)"
+
 if command -v termux-wake-lock >/dev/null 2>&1; then
   termux-wake-lock || true
 fi
 
 if command -v termux-notification >/dev/null 2>&1; then
+  NOTIF_CONTENT="Local: http://127.0.0.1:${PORT}"
+  if [ -n "$WIFI_IP" ]; then
+    NOTIF_CONTENT="Wi-Fi: http://${WIFI_IP}:${PORT}"
+  fi
   termux-notification \
     --id pocketfilm-server \
     --title "PocketFilm Running" \
-    --content "Listening on port ${POCKETFILM_PORT:-8080}" \
+    --content "$NOTIF_CONTENT" \
     --ongoing || true
 fi
 
@@ -51,6 +84,37 @@ cleanup() {
   fi
 }
 trap cleanup EXIT INT TERM
+
+echo ""
+echo "========================================"
+echo "  PocketFilm Server Ready"
+echo "========================================"
+echo "  This phone : http://127.0.0.1:${PORT}"
+if [ -n "$WIFI_IP" ]; then
+  WIFI_URL="http://${WIFI_IP}:${PORT}"
+  echo "  Wi-Fi LAN  : ${WIFI_URL}"
+fi
+if [ -n "$TS_IP" ]; then
+  echo "  Tailscale  : http://${TS_IP}:${PORT}"
+fi
+echo "  Media dir  : ${POCKETFILM_MEDIA_DIRS:-./storage/media}"
+echo "========================================"
+
+if [ -n "${WIFI_URL:-}" ]; then
+  if command -v qrencode >/dev/null 2>&1; then
+    echo ""
+    echo "  Scan with another phone on the same Wi-Fi:"
+    echo ""
+    qrencode -t ANSIUTF8 -m 2 "$WIFI_URL" || true
+    echo ""
+  else
+    echo "  Tip: install qrencode for a terminal QR code: pkg install -y qrencode"
+    echo ""
+  fi
+else
+  echo "  Tip: connect to Wi-Fi to display a LAN QR code."
+  echo ""
+fi
 
 echo "[PocketFilm] Starting server..."
 exec "$BIN"
