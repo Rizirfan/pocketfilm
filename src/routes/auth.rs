@@ -40,6 +40,13 @@ fn client_key(headers: &HeaderMap, username: &str) -> String {
 }
 
 pub async fn status(State(state): State<AppState>, headers: HeaderMap) -> AppResult<Json<AuthStatusResponse>> {
+    if !state.config.auth_enabled {
+        return Ok(Json(AuthStatusResponse {
+            setup_required: false,
+            authenticated: true,
+            user: Some(crate::auth::default_viewer_user()),
+        }));
+    }
     let count = state.db.call(|conn| users::count_users(conn)).await?;
     let user = crate::auth::current_user_optional(&state, &headers).await?;
     Ok(Json(AuthStatusResponse {

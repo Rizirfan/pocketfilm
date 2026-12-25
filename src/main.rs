@@ -32,6 +32,12 @@ async fn main() {
         }
     };
 
+    if !config.auth_enabled {
+        if let Err(e) = db.with_conn(|conn| pocketfilm::auth::ensure_default_viewer(conn)) {
+            tracing::warn!("Could not initialize default viewer profile: {:?}", e);
+        }
+    }
+
     if let Some(ref admin_pw) = config.admin_password {
         let user_count = db.with_conn(|conn| users::count_users(conn)).unwrap_or(0);
         if user_count == 0 {

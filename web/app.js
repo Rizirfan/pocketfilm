@@ -1,10 +1,8 @@
-// PocketFilm Frontend — Vanilla JS, zero frameworks, lazy loading, fast navigation.
+// PocketFilm Frontend — Direct no-auth access, mobile-first & PC-widescreen responsive OTT UI.
 (() => {
   'use strict';
 
   const state = {
-    user: null,
-    setupRequired: false,
     view: 'home',
     genres: [],
     activeGenre: '',
@@ -69,11 +67,6 @@
       headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
       ...opts,
     });
-    if (res.status === 401 && !path.startsWith('/api/auth/')) {
-      state.user = null;
-      showAuth(false);
-      throw new Error('Authentication required');
-    }
     if (!res.ok) {
       let msg = `Request failed (${res.status})`;
       try { const j = await res.json(); if (j.error) msg = j.error; } catch {}
@@ -91,8 +84,13 @@
     const art = m.has_poster
       ? `<img src="/api/movies/${encodeURIComponent(m.id)}/artwork/poster" alt="${esc(m.title)}" loading="lazy" decoding="async">`
       : `<div class="poster-fallback" style="--hue:${hue}">
-           <div class="poster-fallback-title">${esc(m.title)}</div>
-           ${m.release_year ? `<div class="poster-fallback-year">${m.release_year}</div>` : ''}
+           <span class="poster-fallback-icon" aria-hidden="true">
+             <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4l15 8-15 8z"/></svg>
+           </span>
+           <div>
+             <div class="poster-fallback-title">${esc(m.title)}</div>
+             ${m.release_year ? `<div class="poster-fallback-year">${m.release_year}</div>` : ''}
+           </div>
          </div>`;
 
     return `
@@ -104,7 +102,7 @@
         </div>
         <div class="poster-info">
           <div class="poster-title">${esc(m.title)}</div>
-          <div class="poster-sub">${[m.release_year, formatDuration(m.duration_secs)].filter(Boolean).join(' • ') || esc(m.container.toUpperCase())}</div>
+          <div class="poster-sub">${[m.release_year, formatDuration(m.duration_secs)].filter(Boolean).join(' • ') || esc((m.container || 'video').toUpperCase())}</div>
         </div>
       </article>`;
   }
@@ -117,8 +115,10 @@
           <h2 class="row-title">${esc(title)}</h2>
           ${viewLink ? `<button class="row-link" data-view="${esc(viewLink)}">See all</button>` : ''}
         </div>
-        <div class="row-track">
-          ${items.map(renderPosterCard).join('')}
+        <div class="row-track-wrap">
+          <div class="row-track">
+            ${items.map(renderPosterCard).join('')}
+          </div>
         </div>
       </section>`;
   }
@@ -147,12 +147,27 @@
     });
   }
 
+  async function triggerScan(btn) {
+    if (btn) { btn.disabled = true; btn.textContent = 'Scanning…'; }
+    try {
+      const r = await api('/api/admin/scan', { method: 'POST' });
+      toast(`Found ${r.scanned_files} file${r.scanned_files === 1 ? '' : 's'} (+${r.added} added, ${r.updated} updated).`);
+      if (state.view === 'home' || state.view === 'movies' || state.view === 'recent') {
+        await navigate(state.view);
+      }
+    } catch (err) {
+      toast(err.message);
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = 'Scan Library'; }
+    }
+  }
+
   async function navigate(view) {
     state.view = view;
-    location.hash = view;
+    if (location.hash !== `#${view}`) location.hash = view;
     updateActiveNav();
     const main = $('#app-main');
-    main.innerHTML = `<div class="section-pad page-header"><p>Loading…</p></div>`;
+    main.innerHTML = `<div class="container page-header"><p>Loading…</p></div>`;
     try {
       if (view === 'home') await renderHome(main);
       else if (view === 'movies') await renderCatalog(main, 'Movies', 'title');
@@ -163,9 +178,7 @@
       else if (view === 'settings') await renderSettings(main);
       else await renderHome(main);
     } catch (err) {
-      if (state.user) {
-        main.innerHTML = `<div class="section-pad page-header"><div class="empty-state">${esc(err.message)}</div></div>`;
-      }
+      main.innerHTML = `<div class="container page-header"><div class="empty-state">${esc(err.message)}</div></div>`;
     }
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
@@ -181,37 +194,41 @@
         ? `background-image:url('/api/movies/${encodeURIComponent(f.id)}/artwork/backdrop')`
         : '';
       const hasResume = f.progress && f.progress.position_secs > 10 && !f.progress.completed;
-      const playLabel = hasResume ? `Resume • ${formatDuration(f.progress.position_secs)}` : 'Play';
+      const playLabel = hasResume ? `Resume • ${formatDuration(f.progress.position_secs)}` : 'Play Now';
       heroHtml = `
         <section class="hero">
           <div class="hero-backdrop" style="${bgStyle}"></div>
-          <div class="hero-content">
-            <span class="hero-eyebrow">${hasResume ? 'Continue Watching' : 'Featured in Your Library'}</span>
-            <h1 class="hero-title">${esc(f.title)}</h1>
-            <div class="hero-meta">
-              ${f.release_year ? `<span>${f.release_year}</span>` : ''}
-              ${f.duration_secs ? `<span>${formatDuration(f.duration_secs)}</span>` : ''}
-              ${resBadge(f) ? `<span class="badge badge-accent">${resBadge(f)}</span>` : ''}
-              ${f.primary_audio_codec ? `<span class="badge">${esc(f.primary_audio_codec.toUpperCase())}</span>` : ''}
-              ${f.genres.slice(0, 2).map((g) => `<span>${esc(g)}</span>`).join('')}
-            </div>
-            <p class="hero-overview">${esc(f.overview || 'Stream directly from your personal PocketFilm server with original quality playback.')}</p>
-            <div class="hero-actions">
-              <a class="btn btn-primary" href="/player.html?id=${encodeURIComponent(f.id)}">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4l15 8-15 8z"/></svg>
-                ${esc(playLabel)}
-              </a>
-              <button class="btn btn-secondary" data-movie-id="${esc(f.id)}">Details</button>
+          <div class="hero-inner">
+            <div class="hero-content">
+              <span class="hero-eyebrow">${hasResume ? 'Continue Watching' : 'Featured in Your Library'}</span>
+              <h1 class="hero-title">${esc(f.title)}</h1>
+              <div class="hero-meta">
+                ${f.release_year ? `<span>${f.release_year}</span>` : ''}
+                ${f.duration_secs ? `<span>${formatDuration(f.duration_secs)}</span>` : ''}
+                ${resBadge(f) ? `<span class="badge badge-accent">${resBadge(f)}</span>` : ''}
+                ${f.primary_audio_codec ? `<span class="badge">${esc(f.primary_audio_codec.toUpperCase())}</span>` : ''}
+              </div>
+              <p class="hero-overview">${esc(f.overview || 'Stream straight from your personal PocketFilm server in original quality.')}</p>
+              <div class="hero-actions">
+                <a class="btn btn-primary" href="/player.html?id=${encodeURIComponent(f.id)}">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4l15 8-15 8z"/></svg>
+                  ${esc(playLabel)}
+                </a>
+                <button class="btn btn-secondary" data-movie-id="${esc(f.id)}">More Info</button>
+              </div>
             </div>
           </div>
         </section>`;
     } else {
       heroHtml = `
-        <section class="section-pad page-header">
+        <section class="container page-header">
           <div class="empty-state">
             <h1>Your PocketFilm Library is Ready</h1>
-            <p>Add movies to your configured media folder, then open Settings → Scan Library.</p>
-            <button class="btn btn-primary" data-view="settings" style="margin-top:16px;">Open Settings</button>
+            <p>No movies indexed yet. Tap below to scan your configured movies folder.</p>
+            <div style="margin-top:18px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+              <button id="empty-scan-btn" class="btn btn-primary" type="button">Scan Library</button>
+              <button class="btn btn-secondary" data-view="settings" type="button">Open Settings</button>
+            </div>
           </div>
         </section>`;
     }
@@ -222,20 +239,25 @@
       + renderRow('Popular in Library', data.popular, 'movies')
       + renderRow('Recently Watched', data.recently_watched, 'library');
 
+    const emptyScan = $('#empty-scan-btn', main);
+    if (emptyScan) emptyScan.addEventListener('click', () => triggerScan(emptyScan));
     bindMovieClicks(main);
   }
 
   async function renderCatalog(main, heading, sort) {
-    const res = await api(`/api/movies?sort=${encodeURIComponent(sort)}&limit=60&genre=${encodeURIComponent(state.activeGenre)}`);
+    const res = await api(`/api/movies?sort=${encodeURIComponent(sort)}&limit=80&genre=${encodeURIComponent(state.activeGenre)}`);
     const genres = state.genres.length ? state.genres : await api('/api/genres');
     state.genres = genres;
 
     main.innerHTML = `
-      <section class="section-pad page-header">
-        <h1>${esc(heading)}</h1>
-        <p>${res.total} title${res.total === 1 ? '' : 's'} available</p>
+      <section class="container page-header" style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+        <div>
+          <h1>${esc(heading)}</h1>
+          <p>${res.total} movie${res.total === 1 ? '' : 's'} available</p>
+        </div>
+        <button id="cat-scan-btn" class="btn btn-secondary btn-sm" type="button">Scan Library</button>
       </section>
-      <section class="section-pad">
+      <section class="container">
         ${genres.length ? `
           <div class="chip-row">
             <button class="chip ${!state.activeGenre ? 'active' : ''}" data-genre="">All</button>
@@ -243,9 +265,10 @@
           </div>` : ''}
         ${res.items.length
           ? `<div class="media-grid">${res.items.map(renderPosterCard).join('')}</div>`
-          : `<div class="empty-state">No movies found in this view yet.</div>`}
+          : `<div class="empty-state">No movies found here yet.</div>`}
       </section>`;
 
+    $('#cat-scan-btn', main).addEventListener('click', (e) => triggerScan(e.currentTarget));
     $$('[data-genre]', main).forEach((chip) => {
       chip.addEventListener('click', () => {
         state.activeGenre = chip.dataset.genre;
@@ -258,14 +281,14 @@
   async function renderContinue(main) {
     const home = await api('/api/home');
     main.innerHTML = `
-      <section class="section-pad page-header">
+      <section class="container page-header">
         <h1>Continue Watching</h1>
-        <p>Pick up right where you left off across devices.</p>
+        <p>Resume any movie right where you left off.</p>
       </section>
-      <section class="section-pad">
+      <section class="container">
         ${home.continue_watching.length
           ? `<div class="media-grid">${home.continue_watching.map(renderPosterCard).join('')}</div>`
-          : `<div class="empty-state">Nothing in progress yet. Start watching a movie to track it here.</div>`}
+          : `<div class="empty-state">Nothing in progress yet. Play a movie to track it here.</div>`}
       </section>`;
     bindMovieClicks(main);
   }
@@ -274,11 +297,11 @@
     const home = await api('/api/home');
     const genres = home.genres || [];
     main.innerHTML = `
-      <section class="section-pad page-header">
+      <section class="container page-header">
         <h1>My Library</h1>
-        <p>Collections and watch history.</p>
+        <p>Collections & watch history.</p>
       </section>
-      <section class="section-pad">
+      <section class="container">
         ${genres.length ? `
           <div class="chip-row">
             ${genres.map((g) => `<button class="chip" data-jump-genre="${esc(g.slug)}">${esc(g.name)} (${g.movie_count})</button>`).join('')}
@@ -298,14 +321,14 @@
 
   async function renderSearch(main) {
     main.innerHTML = `
-      <section class="section-pad page-header">
+      <section class="container page-header">
         <h1>Search</h1>
-        <div class="search-bar">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-          <input id="search-input" type="search" placeholder="Search titles, descriptions…" value="${esc(state.searchQuery)}" autocomplete="off">
+        <div class="search-bar" style="margin-top:14px;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="search-input" type="search" placeholder="Search movies…" value="${esc(state.searchQuery)}" autocomplete="off">
         </div>
       </section>
-      <section id="search-results" class="section-pad"></section>`;
+      <section id="search-results" class="container"></section>`;
 
     const input = $('#search-input', main);
     const results = $('#search-results', main);
@@ -313,7 +336,7 @@
 
     async function runSearch(q) {
       state.searchQuery = q;
-      const res = await api(`/api/movies?search=${encodeURIComponent(q)}&limit=40`);
+      const res = await api(`/api/movies?search=${encodeURIComponent(q)}&limit=48`);
       results.innerHTML = res.items.length
         ? `<div class="media-grid">${res.items.map(renderPosterCard).join('')}</div>`
         : `<div class="empty-state">No matches for "${esc(q)}".</div>`;
@@ -322,9 +345,8 @@
 
     input.addEventListener('input', () => {
       clearTimeout(timer);
-      timer = setTimeout(() => runSearch(input.value.trim()), 200);
+      timer = setTimeout(() => runSearch(input.value.trim()), 180);
     });
-    input.focus();
     await runSearch(state.searchQuery);
   }
 
@@ -333,14 +355,30 @@
       api('/api/preferences'),
       api('/api/health').catch(() => null),
     ]);
-    const isAdmin = state.user?.role === 'admin';
 
     main.innerHTML = `
-      <section class="section-pad page-header">
+      <section class="container page-header">
         <h1>Settings</h1>
-        <p>Signed in as <strong>${esc(state.user.display_name)}</strong> (${esc(state.user.role)})</p>
+        <p>Playback preferences & server status</p>
       </section>
-      <section class="section-pad" style="max-width:900px;">
+      <section class="container" style="max-width:860px;">
+        ${health ? `
+        <div class="panel">
+          <h2>Server Status</h2>
+          <div class="stat-grid">
+            <div class="stat-tile"><span>Status</span><strong style="color:${health.status === 'healthy' ? 'var(--ok)' : 'var(--accent)'}">${esc(health.status)}</strong></div>
+            <div class="stat-tile"><span>Active Streams</span><strong>${health.metrics.active_streams}</strong></div>
+            <div class="stat-tile"><span>Direct Plays</span><strong>${health.metrics.total_direct_play}</strong></div>
+            <div class="stat-tile"><span>Memory RSS</span><strong>${health.memory_rss_mb != null ? `${health.memory_rss_mb} MB` : 'N/A'}</strong></div>
+            <div class="stat-tile"><span>Free Storage</span><strong>${health.storage_free_mb != null ? `${health.storage_free_mb} MB` : 'N/A'}</strong></div>
+            <div class="stat-tile"><span>FFmpeg / Probe</span><strong>${health.ffmpeg_available ? 'Yes' : 'No'} / ${health.ffprobe_available ? 'Yes' : 'No'}</strong></div>
+          </div>
+          <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap;">
+            <button id="scan-btn" class="btn btn-primary btn-sm" type="button">Scan Library</button>
+            ${state.deferredInstallPrompt ? `<button id="install-pwa-btn" class="btn btn-secondary btn-sm" type="button">Install App</button>` : ''}
+          </div>
+        </div>` : ''}
+
         <div class="panel">
           <h2>Playback Preferences</h2>
           <form id="prefs-form">
@@ -378,31 +416,25 @@
               <span>Reduced motion</span>
               <input id="pref-motion" type="checkbox" ${prefs.reduced_motion ? 'checked' : ''}>
             </div>
-            <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap;">
+            <div style="margin-top:16px;">
               <button class="btn btn-primary btn-sm" type="submit">Save Preferences</button>
-              ${state.deferredInstallPrompt ? `<button id="install-pwa-btn" class="btn btn-secondary btn-sm" type="button">Install App</button>` : ''}
-              <button id="logout-btn" class="btn btn-danger btn-sm" type="button">Sign Out</button>
             </div>
           </form>
         </div>
-
-        ${health ? `
-        <div class="panel">
-          <h2>Server Health</h2>
-          <div class="stat-grid">
-            <div class="stat-tile"><span>Status</span><strong style="color:${health.status === 'healthy' ? 'var(--ok)' : 'var(--accent)'}">${esc(health.status)}</strong></div>
-            <div class="stat-tile"><span>Active Streams</span><strong>${health.metrics.active_streams}</strong></div>
-            <div class="stat-tile"><span>Direct Plays</span><strong>${health.metrics.total_direct_play}</strong></div>
-            <div class="stat-tile"><span>Memory RSS</span><strong>${health.memory_rss_mb != null ? `${health.memory_rss_mb} MB` : 'N/A'}</strong></div>
-            <div class="stat-tile"><span>Free Storage</span><strong>${health.storage_free_mb != null ? `${health.storage_free_mb} MB` : 'N/A'}</strong></div>
-            <div class="stat-tile"><span>FFmpeg / Probe</span><strong>${health.ffmpeg_available ? 'Yes' : 'No'} / ${health.ffprobe_available ? 'Yes' : 'No'}</strong></div>
-          </div>
-          ${isAdmin ? `
-            <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap;">
-              <button id="scan-btn" class="btn btn-primary btn-sm" type="button">Scan Media Library</button>
-            </div>` : ''}
-        </div>` : ''}
       </section>`;
+
+    const scanBtn = $('#scan-btn', main);
+    if (scanBtn) scanBtn.addEventListener('click', () => triggerScan(scanBtn));
+
+    const installBtn = $('#install-pwa-btn', main);
+    if (installBtn && state.deferredInstallPrompt) {
+      installBtn.addEventListener('click', async () => {
+        state.deferredInstallPrompt.prompt();
+        await state.deferredInstallPrompt.userChoice;
+        state.deferredInstallPrompt = null;
+        installBtn.remove();
+      });
+    }
 
     $('#prefs-form', main).addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -410,7 +442,7 @@
         const updated = await api('/api/preferences', {
           method: 'PUT',
           body: JSON.stringify({
-            user_id: state.user.id,
+            user_id: prefs.user_id || 'default-viewer',
             preferred_audio_lang: $('#pref-audio').value.trim() || 'en',
             preferred_subtitle_lang: $('#pref-sub').value.trim() || 'en',
             subtitles_enabled: $('#pref-subs-on').checked,
@@ -426,46 +458,13 @@
         toast(err.message);
       }
     });
-
-    const installBtn = $('#install-pwa-btn', main);
-    if (installBtn && state.deferredInstallPrompt) {
-      installBtn.addEventListener('click', async () => {
-        state.deferredInstallPrompt.prompt();
-        await state.deferredInstallPrompt.userChoice;
-        state.deferredInstallPrompt = null;
-        installBtn.remove();
-      });
-    }
-
-    $('#logout-btn', main).addEventListener('click', async () => {
-      await api('/api/auth/logout', { method: 'POST' });
-      state.user = null;
-      showAuth(false);
-    });
-
-    const scanBtn = $('#scan-btn', main);
-    if (scanBtn) {
-      scanBtn.addEventListener('click', async () => {
-        scanBtn.disabled = true;
-        scanBtn.textContent = 'Scanning…';
-        try {
-          const r = await api('/api/admin/scan', { method: 'POST' });
-          toast(`Scanned ${r.scanned_files} files (+${r.added} added, ${r.updated} updated).`);
-        } catch (err) {
-          toast(err.message);
-        } finally {
-          scanBtn.disabled = false;
-          scanBtn.textContent = 'Scan Media Library';
-        }
-      });
-    }
   }
 
   async function openMovieDetail(movieId) {
     const modal = $('#detail-modal');
     const content = $('#detail-content');
     modal.hidden = false;
-    content.innerHTML = `<div class="modal-body" style="padding:40px 28px;"><p>Loading details…</p></div>`;
+    content.innerHTML = `<div class="modal-body" style="padding:40px 26px;"><p>Loading details…</p></div>`;
     try {
       const m = await api(`/api/movies/${encodeURIComponent(movieId)}`);
       const bgStyle = m.has_backdrop
@@ -477,7 +476,7 @@
       content.innerHTML = `
         <div class="modal-hero" style="${bgStyle}">
           <div class="modal-hero-inner">
-            <h2 id="detail-title" style="font-size:clamp(1.5rem,3vw,2.2rem);margin:0 0 8px;">${esc(m.title)}</h2>
+            <h2 id="detail-title" style="font-size:clamp(1.4rem,3vw,2.1rem);margin:0 0 8px;">${esc(m.title)}</h2>
             <div class="hero-meta" style="margin-bottom:0;">
               ${m.release_year ? `<span>${m.release_year}</span>` : ''}
               ${m.duration_secs ? `<span>${formatDuration(m.duration_secs)}</span>` : ''}
@@ -487,24 +486,24 @@
           </div>
         </div>
         <div class="modal-body">
-          <div class="hero-actions" style="margin:12px 0 18px;">
+          <div class="hero-actions" style="margin:14px 0 16px;">
             <a class="btn btn-primary" href="${playUrl}">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4l15 8-15 8z"/></svg>
-              ${hasResume ? `Resume (${formatDuration(m.progress.position_secs)})` : 'Play'}
+              ${hasResume ? `Resume (${formatDuration(m.progress.position_secs)})` : 'Play Movie'}
             </a>
-            ${hasResume ? `<a class="btn btn-secondary" href="${playUrl}&start=0">Play from Start</a>` : ''}
-            ${state.user?.role === 'admin' && !m.hls_ready
-              ? `<button id="gen-hls-btn" class="btn btn-ghost btn-sm" type="button">Generate Adaptive HLS</button>`
-              : m.hls_ready ? `<span class="badge badge-accent" style="align-self:center;">HLS Ready</span>` : ''}
+            ${hasResume ? `<a class="btn btn-secondary" href="${playUrl}&start=0">Start Over</a>` : ''}
+            ${!m.hls_ready
+              ? `<button id="gen-hls-btn" class="btn btn-ghost btn-sm" type="button">Generate HLS</button>`
+              : `<span class="badge badge-accent" style="align-self:center;">HLS Ready</span>`}
           </div>
-          <p style="color:var(--text-muted);margin:0;">${esc(m.overview || 'Direct Play-first streaming with original quality preserved.')}</p>
+          <p style="color:var(--text-muted);margin:0;font-size:0.93rem;">${esc(m.overview || 'Direct Play-first streaming with original quality preserved.')}</p>
           <div class="detail-grid">
             <div class="detail-kv"><span>Container</span><strong>${esc((m.container || '—').toUpperCase())}</strong></div>
             <div class="detail-kv"><span>Video</span><strong>${esc((m.video_codec || '—').toUpperCase())} ${m.height ? `${m.height}p` : ''}</strong></div>
             <div class="detail-kv"><span>Audio</span><strong>${esc((m.primary_audio_codec || '—').toUpperCase())} ${m.primary_audio_channels ? `${m.primary_audio_channels}ch` : ''}</strong></div>
             <div class="detail-kv"><span>Subtitles</span><strong>${m.subtitles.length ? `${m.subtitles.length} track${m.subtitles.length === 1 ? '' : 's'}` : 'None'}</strong></div>
-            <div class="detail-kv"><span>Frame Rate</span><strong>${m.fps ? `${m.fps} fps` : '—'}</strong></div>
-            <div class="detail-kv"><span>File Size</span><strong>${formatBytes(m.file_size)}</strong></div>
+            <div class="detail-kv"><span>FPS</span><strong>${m.fps ? `${m.fps}` : '—'}</strong></div>
+            <div class="detail-kv"><span>Size</span><strong>${formatBytes(m.file_size)}</strong></div>
           </div>
         </div>`;
 
@@ -522,50 +521,9 @@
         });
       }
     } catch (err) {
-      content.innerHTML = `<div class="modal-body" style="padding:36px 28px;"><p class="error-text">${esc(err.message)}</p></div>`;
+      content.innerHTML = `<div class="modal-body" style="padding:36px 26px;"><p>${esc(err.message)}</p></div>`;
     }
   }
-
-  function showAuth(isSetup) {
-    state.setupRequired = isSetup;
-    $('#app-shell').hidden = true;
-    $('#auth-screen').hidden = false;
-    $('#auth-display-wrap').hidden = !isSetup;
-    $('#auth-title').textContent = isSetup ? 'Create Admin Account' : 'Sign in to PocketFilm';
-    $('#auth-subtitle').textContent = isSetup
-      ? 'Set up the first administrator account for your PocketFilm server.'
-      : 'Enter your account credentials to access your library.';
-    $('#auth-submit').textContent = isSetup ? 'Create Account & Start' : 'Sign In';
-    $('#auth-error').textContent = '';
-  }
-
-  async function initApp() {
-    $('#app-shell').hidden = false;
-    $('#auth-screen').hidden = true;
-    const initial = (location.hash || '#home').slice(1);
-    const valid = ['home', 'movies', 'recent', 'continue', 'library', 'search', 'settings'];
-    await navigate(valid.includes(initial) ? initial : 'home');
-  }
-
-  $('#auth-form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const errEl = $('#auth-error');
-    errEl.textContent = '';
-    const username = $('#auth-username').value.trim();
-    const password = $('#auth-password').value;
-    const display_name = $('#auth-display').value.trim();
-    try {
-      const endpoint = state.setupRequired ? '/api/auth/setup' : '/api/auth/login';
-      const user = await api(endpoint, {
-        method: 'POST',
-        body: JSON.stringify(state.setupRequired ? { username, password, display_name } : { username, password }),
-      });
-      state.user = user;
-      await initApp();
-    } catch (err) {
-      errEl.textContent = err.message;
-    }
-  });
 
   $('#detail-close').addEventListener('click', () => { $('#detail-modal').hidden = true; });
   $('#detail-modal').addEventListener('click', (e) => {
@@ -576,7 +534,7 @@
   });
 
   window.addEventListener('scroll', () => {
-    $('#topbar').classList.toggle('scrolled', window.scrollY > 24);
+    $('#topbar').classList.toggle('scrolled', window.scrollY > 20);
   }, { passive: true });
 
   window.addEventListener('beforeinstallprompt', (e) => {
@@ -588,20 +546,9 @@
     navigator.serviceWorker.register('/sw.js').catch(() => {});
   }
 
-  // Bind static nav buttons
   bindMovieClicks(document);
 
-  (async () => {
-    try {
-      const status = await api('/api/auth/status');
-      if (status.authenticated && status.user) {
-        state.user = status.user;
-        await initApp();
-      } else {
-        showAuth(status.setup_required);
-      }
-    } catch {
-      showAuth(false);
-    }
-  })();
+  const initial = (location.hash || '#home').slice(1);
+  const valid = ['home', 'movies', 'recent', 'continue', 'library', 'search', 'settings'];
+  navigate(valid.includes(initial) ? initial : 'home');
 })();

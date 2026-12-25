@@ -10,6 +10,7 @@ pub struct Config {
     pub db_path: PathBuf,
     pub storage_dir: PathBuf,
     pub web_dir: PathBuf,
+    pub auth_enabled: bool,
     pub cookie_secure: bool,
     pub session_ttl_hours: i64,
     pub admin_user: String,
@@ -54,6 +55,7 @@ impl Config {
         let web_dir =
             PathBuf::from(env::var("POCKETFILM_WEB_DIR").unwrap_or_else(|_| "./web".to_string()));
 
+        let auth_enabled = parse_bool_env("POCKETFILM_AUTH_ENABLED", false);
         let cookie_secure = parse_bool_env("POCKETFILM_COOKIE_SECURE", false);
 
         let session_ttl_hours = env::var("POCKETFILM_SESSION_TTL_HOURS")
@@ -104,6 +106,7 @@ impl Config {
             db_path,
             storage_dir,
             web_dir,
+            auth_enabled,
             cookie_secure,
             session_ttl_hours,
             admin_user,

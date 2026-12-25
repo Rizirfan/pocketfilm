@@ -1,6 +1,6 @@
 // PocketFilm Service Worker — Versioned app-shell cache only.
 // Explicitly bypasses large media streams, Range requests, and HLS segments.
-const CACHE_NAME = 'pocketfilm-shell-v1';
+const CACHE_NAME = 'pocketfilm-shell-v2';
 const APP_SHELL = [
   '/',
   '/index.html',
