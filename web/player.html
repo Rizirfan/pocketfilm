@@ -11,7 +11,8 @@
 </head>
 <body class="player-body">
   <div id="player-shell" class="player-shell">
-    <video id="video" class="player-video" playsinline webkit-playsinline preload="metadata"></video>
+    <!-- Streamed playback only: no download button/link is offered anywhere in this player. -->
+    <video id="video" class="player-video" playsinline webkit-playsinline preload="metadata" controlslist="nodownload"></video>
 
     <button id="center-play" class="center-play" aria-label="Play" hidden>
       <svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4l15 8-15 8z"/></svg>
@@ -78,9 +79,13 @@
               <option value="1.5">1.5x</option>
               <option value="2">2x</option>
             </select>
-            <select id="sel-audio" class="ctrl-select" aria-label="Audio track" hidden></select>
-            <select id="sel-sub" class="ctrl-select" aria-label="Subtitles" hidden></select>
-            <select id="sel-quality" class="ctrl-select" aria-label="Quality">
+            <select id="sel-audio" class="ctrl-select" aria-label="Audio track" title="Audio track">
+              <option value="">Audio: Default</option>
+            </select>
+            <select id="sel-sub" class="ctrl-select" aria-label="Subtitles" title="Subtitles">
+              <option value="">Subtitles: Off</option>
+            </select>
+            <select id="sel-quality" class="ctrl-select" aria-label="Quality" title="Quality">
               <option value="original">Original</option>
             </select>
           </div>

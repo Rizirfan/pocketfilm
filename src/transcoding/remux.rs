@@ -3,7 +3,7 @@ use crate::performance::PerformanceMetrics;
 use axum::body::Body;
 use axum::response::Response;
 use futures_util::stream;
-use http::header::{CACHE_CONTROL, CONTENT_TYPE};
+use http::header::{CACHE_CONTROL, CONTENT_DISPOSITION, CONTENT_TYPE};
 use http::StatusCode;
 use std::path::Path;
 use std::process::Stdio;
@@ -112,6 +112,8 @@ pub fn spawn_fmp4_stream(
     Ok(Response::builder()
         .status(StatusCode::OK)
         .header(CONTENT_TYPE, "video/mp4")
+        // Streamed playback only — never offered as a file download.
+        .header(CONTENT_DISPOSITION, "inline")
         .header(CACHE_CONTROL, "no-store")
         .body(Body::from_stream(body_stream))
         .expect("valid remux response"))
