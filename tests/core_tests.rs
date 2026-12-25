@@ -4,6 +4,7 @@ use pocketfilm::database::Database;
 use pocketfilm::library;
 use pocketfilm::media::compatibility::{decide_playback, ClientCapabilities, PlaybackMethod};
 use pocketfilm::media::scanner::parse_title_and_year;
+use pocketfilm::monitoring;
 use pocketfilm::media::subtitles::srt_to_webvtt;
 use pocketfilm::streaming::range::{parse_range_header, ByteRange};
 use pocketfilm::users;
@@ -111,6 +112,39 @@ fn password_hashing_and_rate_limiter() {
     assert!(limiter.check("ip|user").is_err());
     limiter.record_success("ip|user");
     assert!(limiter.check("ip|user").is_ok());
+}
+
+#[test]
+fn bind_address_resolution() {
+    use std::net::SocketAddr;
+
+    // IP literals (v4 and bare v6) resolve without any network access.
+    assert_eq!(
+        monitoring::resolve_socket_addr("127.0.0.1", 8080),
+        Some(SocketAddr::from(([127, 0, 0, 1], 8080)))
+    );
+    assert_eq!(
+        monitoring::resolve_socket_addr("0.0.0.0", 8080),
+        Some(SocketAddr::from(([0, 0, 0, 0], 8080)))
+    );
+    assert_eq!(
+        monitoring::resolve_socket_addr("::1", 8080),
+        Some(SocketAddr::from(([0, 0, 0, 0, 0, 0, 0, 1], 8080)))
+    );
+    // Garbage hostnames must not silently become 0.0.0.0 at parse time.
+    assert_eq!(monitoring::resolve_socket_addr("256.256.256.256", 8080), None);
+    assert_eq!(monitoring::resolve_socket_addr("not a host!!", 8080), None);
+
+    // LAN detection is best-effort: whatever the sandbox network looks like,
+    // it must return a well-formed list of non-loopback addresses.
+    for ip in monitoring::lan_ip_candidates() {
+        let parsed: std::net::IpAddr = ip.parse().expect("candidate must parse as an IP");
+        assert!(!parsed.is_loopback());
+        assert!(!parsed.is_unspecified());
+    }
+    if let Some(primary) = monitoring::local_lan_ip() {
+        assert!(primary.parse::<std::net::IpAddr>().is_ok());
+    }
 }
 
 #[test]

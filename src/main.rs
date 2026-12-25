@@ -89,26 +89,89 @@ async fn main() {
     };
 
     let app = build_router(state);
-    let addr: SocketAddr = format!("{}:{}", config.host, config.port)
-        .parse()
-        .unwrap_or_else(|_| SocketAddr::from(([0, 0, 0, 0], config.port)));
+    let listener = bind_listener(&config.host, config.port).await;
 
-    let listener = match tokio::net::TcpListener::bind(addr).await {
-        Ok(l) => l,
-        Err(e) => {
-            tracing::error!("Failed to bind {}: {}", addr, e);
-            std::process::exit(1);
+    let bound = listener
+        .local_addr()
+        .unwrap_or_else(|_| SocketAddr::from(([0, 0, 0, 0], config.port)));
+    tracing::info!("PocketFilm listening on http://{}", bound);
+    let candidates = monitoring::lan_ip_candidates();
+    if candidates.is_empty() {
+        tracing::warn!(
+            "No LAN address detected (Wi-Fi off or not connected yet?). \
+             The server is running; its address will appear in /api/health once a network is up."
+        );
+    } else {
+        for ip in &candidates {
+            tracing::info!("  Reach it at http://{}:{}", ip, config.port);
+        }
+    }
+
+    if let Err(e) = axum::serve(listener, app)
+        .with_graceful_shutdown(shutdown_signal())
+        .await
+    {
+        tracing::error!("Server error: {}", e);
+        std::process::exit(1);
+    }
+
+    tracing::info!("PocketFilm shut down gracefully.");
+}
+
+/// Binds the configured host:port. If the configured address cannot be
+/// resolved or bound (e.g. POCKETFILM_HOST is a stale DHCP address from
+/// before a Wi-Fi reconnect), fall back to 0.0.0.0 so the server still
+/// starts on every interface instead of dying at startup.
+async fn bind_listener(host: &str, port: u16) -> tokio::net::TcpListener {
+    let fallback = SocketAddr::from(([0, 0, 0, 0], port));
+
+    let configured = match monitoring::resolve_socket_addr(host, port) {
+        Some(addr) => addr,
+        None => {
+            tracing::warn!(
+                "POCKETFILM_HOST '{}' could not be resolved; binding {} instead.",
+                host,
+                fallback
+            );
+            return bind_or_exit(fallback, port).await;
         }
     };
 
-    tracing::info!("PocketFilm listening on http://{}", addr);
+    match tokio::net::TcpListener::bind(configured).await {
+        Ok(listener) => listener,
+        Err(e) if configured != fallback => {
+            tracing::warn!(
+                "Could not bind {} ({}); binding {} instead so LAN/Tailscale access keeps working.",
+                configured,
+                e,
+                fallback
+            );
+            bind_or_exit(fallback, port).await
+        }
+        Err(e) => {
+            tracing::error!(
+                "Failed to bind {}: {}. Is PocketFilm already running on this port?",
+                configured,
+                e
+            );
+            std::process::exit(1);
+        }
+    }
+}
 
-    axum::serve(listener, app)
-        .with_graceful_shutdown(shutdown_signal())
-        .await
-        .unwrap_or_else(|e| tracing::error!("Server error: {}", e));
-
-    tracing::info!("PocketFilm shut down gracefully.");
+async fn bind_or_exit(addr: SocketAddr, port: u16) -> tokio::net::TcpListener {
+    match tokio::net::TcpListener::bind(addr).await {
+        Ok(listener) => listener,
+        Err(e) => {
+            tracing::error!(
+                "Failed to bind {}: {}. Is PocketFilm already running on port {}?",
+                addr,
+                e,
+                port
+            );
+            std::process::exit(1);
+        }
+    }
 }
 
 async fn shutdown_signal() {

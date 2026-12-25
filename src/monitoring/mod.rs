@@ -1,6 +1,7 @@
 use crate::config::Config;
 use crate::performance::{MetricsSnapshot, PerformanceMetrics};
 use serde::Serialize;
+use std::net::{SocketAddr, ToSocketAddrs, UdpSocket};
 use std::path::Path;
 use std::process::Command;
 
@@ -16,6 +17,12 @@ pub struct HealthReport {
     pub memory_rss_mb: Option<f64>,
     pub thermal_celsius: Option<f64>,
     pub storage_free_mb: Option<u64>,
+    pub host: String,
+    pub port: u16,
+    /// Primary detected LAN address (route-based), if any.
+    pub lan_ip: Option<String>,
+    /// All detected non-loopback local addresses (LAN first, then others such as Tailscale).
+    pub lan_ips: Vec<String>,
     pub metrics: MetricsSnapshot,
 }
 
@@ -24,6 +31,67 @@ pub struct DirStatus {
     pub label: String,
     pub exists: bool,
     pub readable: bool,
+}
+
+/// Resolves a configured bind host (IP literal or hostname, IPv4 or IPv6)
+/// to a socket address. Returns None if the host cannot be resolved.
+pub fn resolve_socket_addr(host: &str, port: u16) -> Option<SocketAddr> {
+    (host, port).to_socket_addrs().ok()?.next()
+}
+
+fn is_cgnat_or_tailscale(ip: &std::net::IpAddr) -> bool {
+    // 100.64.0.0/10 — Tailscale and carrier-grade NAT addresses.
+    matches!(ip, std::net::IpAddr::V4(v4) if v4.octets()[0] == 100 && (64..=127).contains(&v4.octets()[1]))
+}
+
+/// Best-effort primary LAN IPv4 via the UDP route lookup trick: connecting
+/// a UDP socket sends no traffic, it only asks the kernel which local
+/// address it would use for the default route (usually wlan0 on a phone).
+pub fn local_lan_ip() -> Option<String> {
+    let socket = UdpSocket::bind("0.0.0.0:0").ok()?;
+    socket.connect("1.1.1.1:80").ok()?;
+    let ip = socket.local_addr().ok()?.ip();
+    if ip.is_loopback() || ip.is_unspecified() {
+        None
+    } else {
+        Some(ip.to_string())
+    }
+}
+
+/// All plausible local addresses to reach this server, LAN addresses first.
+/// Combines the route-based primary address with any non-loopback addresses
+/// the device hostname resolves to (Linux/Android: /proc/sys/kernel/hostname).
+pub fn lan_ip_candidates() -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let push = |ip: std::net::IpAddr, out: &mut Vec<String>| {
+        if ip.is_loopback() || ip.is_unspecified() {
+            return;
+        }
+        let s = ip.to_string();
+        if !out.contains(&s) {
+            out.push(s);
+        }
+    };
+
+    if let Some(ip) = local_lan_ip() {
+        if let Ok(parsed) = ip.parse() {
+            push(parsed, &mut out);
+        }
+    }
+    if let Ok(name) = std::fs::read_to_string("/proc/sys/kernel/hostname") {
+        let name = name.trim();
+        if !name.is_empty() {
+            if let Ok(addrs) = format!("{}:80", name).to_socket_addrs() {
+                for addr in addrs {
+                    push(addr.ip(), &mut out);
+                }
+            }
+        }
+    }
+
+    // Ordinary LAN addresses (e.g. 192.168.x.x) before CGNAT/Tailscale ones.
+    out.sort_by_key(|s| s.parse().map(|ip| is_cgnat_or_tailscale(&ip)).unwrap_or(false));
+    out
 }
 
 pub fn check_binary_available(bin: &str) -> bool {
@@ -127,6 +195,9 @@ pub fn build_health_report(
         "healthy"
     };
 
+    let lan_ips = lan_ip_candidates();
+    let lan_ip = lan_ips.first().cloned();
+
     let snap = metrics.snapshot();
     HealthReport {
         status: status.to_string(),
@@ -139,6 +210,10 @@ pub fn build_health_report(
         memory_rss_mb: read_process_rss_mb(),
         thermal_celsius: read_thermal_celsius(),
         storage_free_mb,
+        host: config.host.clone(),
+        port: config.port,
+        lan_ip,
+        lan_ips,
         metrics: snap,
     }
 }
