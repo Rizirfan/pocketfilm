@@ -35,29 +35,28 @@ PORT="${POCKETFILM_PORT:-8080}"
 detect_wifi_ip() {
   local ip=""
 
-  # 1. Termux:API (most reliable on Android 10+ where netlink/ip may be restricted)
-  if command -v termux-wifi-connectioninfo >/dev/null 2>&1; then
+  # 1. ifconfig wlan0 (most accurate live kernel address; avoids stale Termux:API cache and tun0/Tailscale)
+  if command -v ifconfig >/dev/null 2>&1; then
+    ip="$(ifconfig wlan0 2>/dev/null | grep -oE 'inet (addr:)?[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' | head -n1 || true)"
+  fi
+
+  # 2. iproute2 wlan0
+  if [ -z "$ip" ] && command -v ip >/dev/null 2>&1; then
+    ip="$(ip -4 addr show wlan0 2>/dev/null | awk '/inet / {print $2}' | cut -d/ -f1 | head -n1 || true)"
+  fi
+
+  # 3. Termux:API Wi-Fi fallback
+  if [ -z "$ip" ] && command -v termux-wifi-connectioninfo >/dev/null 2>&1; then
     ip="$(termux-wifi-connectioninfo 2>/dev/null | grep -oE '"ip"\s*:\s*"[0-9.]+"' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' | head -n1 || true)"
     if [ "$ip" = "0.0.0.0" ] || [ "$ip" = "127.0.0.1" ]; then ip=""; fi
   fi
 
-  # 2. ifconfig (check wlan0 first, then any private IPv4 interface)
+  # 4. Any non-loopback, non-Tailscale (100.64-127.x.x) private IPv4 via ifconfig
   if [ -z "$ip" ] && command -v ifconfig >/dev/null 2>&1; then
-    ip="$(ifconfig wlan0 2>/dev/null | grep -oE 'inet (addr:)?[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' | head -n1 || true)"
-    if [ -z "$ip" ]; then
-      ip="$(ifconfig 2>/dev/null | grep -oE 'inet (addr:)?[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' | grep -vE '^127\.|^0\.' | head -n1 || true)"
-    fi
+    ip="$(ifconfig 2>/dev/null | grep -oE 'inet (addr:)?[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' | grep -vE '^127\.|^0\.|^100\.(6[4-9]|[7-9][0-9]|1[0-1][0-9]|12[0-7])\.' | head -n1 || true)"
   fi
 
-  # 3. iproute2 (when allowed)
-  if [ -z "$ip" ] && command -v ip >/dev/null 2>&1; then
-    ip="$(ip -4 addr show wlan0 2>/dev/null | awk '/inet / {print $2}' | cut -d/ -f1 | head -n1 || true)"
-    if [ -z "$ip" ]; then
-      ip="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src") print $(i+1)}' | head -n1 || true)"
-    fi
-  fi
-
-  # 4. Pure UDP socket fallback via python3 (works even when Android blocks netlink)
+  # 5. Pure UDP socket fallback via python3 (only if not a Tailscale/CGNAT address)
   if [ -z "$ip" ] && command -v python3 >/dev/null 2>&1; then
     ip="$(python3 -c "import socket; s=socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.connect(('1.1.1.1', 80)); print(s.getsockname()[0]); s.close()" 2>/dev/null || true)"
     if [ "$ip" = "127.0.0.1" ]; then ip=""; fi
@@ -70,7 +69,11 @@ detect_tailscale_ip() {
   local ts_ip=""
   if command -v tailscale >/dev/null 2>&1; then
     ts_ip="$(tailscale ip -4 2>/dev/null | head -n1 || true)"
-  elif command -v ip >/dev/null 2>&1; then
+  fi
+  if [ -z "$ts_ip" ] && command -v ifconfig >/dev/null 2>&1; then
+    ts_ip="$(ifconfig tun0 2>/dev/null | grep -oE 'inet (addr:)?100\.(6[4-9]|[7-9][0-9]|1[0-1][0-9]|12[0-7])\.[0-9]+\.[0-9]+' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' | head -n1 || true)"
+  fi
+  if [ -z "$ts_ip" ] && command -v ip >/dev/null 2>&1; then
     ts_ip="$(ip -4 addr show tailscale0 2>/dev/null | awk '/inet / {print $2}' | cut -d/ -f1 | head -n1 || true)"
   fi
   echo "$ts_ip"
