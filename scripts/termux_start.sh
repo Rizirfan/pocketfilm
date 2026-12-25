@@ -34,15 +34,35 @@ PORT="${POCKETFILM_PORT:-8080}"
 
 detect_wifi_ip() {
   local ip=""
-  if command -v ip >/dev/null 2>&1; then
+
+  # 1. Termux:API (most reliable on Android 10+ where netlink/ip may be restricted)
+  if command -v termux-wifi-connectioninfo >/dev/null 2>&1; then
+    ip="$(termux-wifi-connectioninfo 2>/dev/null | grep -oE '"ip"\s*:\s*"[0-9.]+"' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' | head -n1 || true)"
+    if [ "$ip" = "0.0.0.0" ] || [ "$ip" = "127.0.0.1" ]; then ip=""; fi
+  fi
+
+  # 2. ifconfig (check wlan0 first, then any private IPv4 interface)
+  if [ -z "$ip" ] && command -v ifconfig >/dev/null 2>&1; then
+    ip="$(ifconfig wlan0 2>/dev/null | grep -oE 'inet (addr:)?[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' | head -n1 || true)"
+    if [ -z "$ip" ]; then
+      ip="$(ifconfig 2>/dev/null | grep -oE 'inet (addr:)?[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' | grep -vE '^127\.|^0\.' | head -n1 || true)"
+    fi
+  fi
+
+  # 3. iproute2 (when allowed)
+  if [ -z "$ip" ] && command -v ip >/dev/null 2>&1; then
     ip="$(ip -4 addr show wlan0 2>/dev/null | awk '/inet / {print $2}' | cut -d/ -f1 | head -n1 || true)"
     if [ -z "$ip" ]; then
       ip="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src") print $(i+1)}' | head -n1 || true)"
     fi
   fi
-  if [ -z "$ip" ] && command -v ifconfig >/dev/null 2>&1; then
-    ip="$(ifconfig wlan0 2>/dev/null | awk '/inet / {print $2}' | sed 's/addr://' | head -n1 || true)"
+
+  # 4. Pure UDP socket fallback via python3 (works even when Android blocks netlink)
+  if [ -z "$ip" ] && command -v python3 >/dev/null 2>&1; then
+    ip="$(python3 -c "import socket; s=socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.connect(('1.1.1.1', 80)); print(s.getsockname()[0]); s.close()" 2>/dev/null || true)"
+    if [ "$ip" = "127.0.0.1" ]; then ip=""; fi
   fi
+
   echo "$ip"
 }
 
@@ -105,14 +125,14 @@ if [ -n "${WIFI_URL:-}" ]; then
     echo ""
     echo "  Scan with another phone on the same Wi-Fi:"
     echo ""
-    qrencode -t ANSIUTF8 -m 2 "$WIFI_URL" || true
+    qrencode -t ANSIUTF8 -m 2 "$WIFI_URL" || qrencode -t UTF8 -m 2 "$WIFI_URL" || true
     echo ""
   else
     echo "  Tip: install libqrencode for a terminal QR code: pkg install -y libqrencode"
     echo ""
   fi
 else
-  echo "  Tip: connect to Wi-Fi to display a LAN QR code."
+  echo "  Tip: connect to Wi-Fi, or install net-tools / python for LAN IP detection."
   echo ""
 fi
 
