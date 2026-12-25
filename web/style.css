@@ -1,4 +1,4 @@
-/* PocketFilm — Minimal design: plain title list + default player */
+/* PocketFilm — Minimal design: plain title list + default (native) browser player */
 :root {
   --bg: #090a0f;
   --bg-elevated: #12141c;
@@ -197,73 +197,58 @@ img { display: block; max-width: 100%; }
 .offline-card h1 { margin: 0 0 8px; font-size: 1.3rem; }
 .offline-card p { color: var(--text-muted); }
 
-/* Player (default player: play/seek/volume/speed + audio, subtitles, quality — no download) */
-.player-body { background: #000; margin: 0; overflow: hidden; height: 100vh; height: 100dvh; width: 100%; }
-.player-shell { position: relative; width: 100%; height: 100%; background: #000; }
-.player-video { width: 100%; height: 100%; object-fit: contain; background: #000; }
-.player-overlay {
-  position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between;
-  background: linear-gradient(180deg, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0) 24%, rgba(0,0,0,0) 68%, rgba(0,0,0,0.88) 100%);
-  opacity: 1; transition: opacity 0.28s var(--ease); pointer-events: none;
+/* Player — default browser UI: native <video controls>, plus a plain row of
+   selectors underneath for the things native controls can't switch
+   (audio track and quality; speed and default subtitle as well). */
+.player-body { background: #000; margin: 0; min-height: 100vh; min-height: 100dvh; }
+.player-page {
+  max-width: 1100px; margin: 0 auto;
+  padding: calc(10px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  display: flex; flex-direction: column; gap: 10px;
+  min-height: 100vh; min-height: 100dvh;
 }
-.player-shell.idle .player-overlay { opacity: 0; }
-.player-top, .player-bottom {
-  pointer-events: auto;
-  padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
-}
-.player-shell.idle .player-top, .player-shell.idle .player-bottom { pointer-events: none; }
-.player-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.player-top .controls-group { flex-wrap: nowrap; min-width: 0; }
+.player-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .player-title-wrap { flex: 1; min-width: 0; }
 .player-title { font-size: 1rem; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .player-mode { font-size: 0.74rem; color: var(--accent); }
-.seek-wrap { position: relative; padding: 12px 0; cursor: pointer; }
-.seek-track { position: relative; height: 5px; border-radius: 999px; background: rgba(255,255,255,0.24); overflow: hidden; }
-.seek-buffer { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(255,255,255,0.34); width: 0%; }
-.seek-fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); width: 0%; }
-.seek-input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; margin: 0; }
-.controls-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.controls-group { display: flex; align-items: center; gap: 4px; }
 .ctrl-btn {
-  min-width: 44px; min-height: 44px; border-radius: 10px; padding: 0 10px;
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  color: #fff; font-size: 0.85rem; transition: background 0.15s;
+  min-width: 44px; min-height: 44px; border-radius: 10px; padding: 0 10px; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: #fff; transition: background 0.15s;
 }
 .ctrl-btn:hover { background: rgba(255,255,255,0.14); }
-.time-readout { font-size: 0.8rem; color: rgba(255,255,255,0.88); font-variant-numeric: tabular-nums; padding: 0 4px; }
-.ctrl-select {
-  background: rgba(255,255,255,0.14); color: #fff; border: 1px solid rgba(255,255,255,0.14);
-  border-radius: 8px; min-height: 36px; padding: 0 8px; font-size: 0.78rem; outline: none;
-  max-width: 180px;
+
+.native-video {
+  display: block;
+  width: 100%;
+  height: auto;
+  /* Placeholder until player.js sets the real ratio on loadedmetadata;
+     keeps the native control bar glued to the picture instead of
+     floating at the bottom of an oversized box. */
+  aspect-ratio: 16 / 9;
+  max-height: calc(100vh - 170px);
+  max-height: calc(100dvh - 170px);
+  margin-inline: auto;
+  background: #000;
+  object-fit: contain;
 }
+
+.track-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.ctrl-select {
+  flex: 1 1 120px; min-width: 0; min-height: 44px;
+  background: var(--surface); color: var(--text);
+  border: 1px solid var(--border-strong); border-radius: 8px;
+  padding: 0 8px; font-size: 0.85rem; outline: none;
+  text-overflow: ellipsis;
+}
+.ctrl-select:focus { border-color: var(--accent); }
 .ctrl-select:disabled { opacity: 0.55; }
 .ctrl-select option { background: #14171f; color: #fff; }
-.player-banner {
-  position: absolute; bottom: 108px; right: 18px; z-index: 10;
-  background: rgba(15,18,24,0.92); border: 1px solid var(--border-strong);
-  border-radius: 12px; padding: 12px 16px; display: flex; align-items: center; gap: 10px;
-  backdrop-filter: blur(12px);
-}
-.player-banner[hidden] { display: none; }
-.player-spinner {
-  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-  width: 46px; height: 46px; border-radius: 50%;
-  border: 3px solid rgba(255,255,255,0.2); border-top-color: var(--accent);
-  animation: spin 0.8s linear infinite; pointer-events: none;
-}
-.player-spinner[hidden] { display: none; }
-@keyframes spin { to { transform: translate(-50%, -50%) rotate(360deg); } }
+#sel-speed { flex: 0 1 76px; }
+
+.player-status { margin: 0; min-height: 1.2em; font-size: 0.9rem; color: var(--text-muted); }
 
 button, a { touch-action: manipulation; }
-
-.center-play {
-  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-  z-index: 6; width: 72px; height: 72px; border-radius: 50%;
-  background: rgba(240, 178, 67, 0.92); color: #090a0f;
-  display: inline-flex; align-items: center; justify-content: center;
-  padding-left: 4px; box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55);
-}
-.center-play[hidden] { display: none; }
 
 /* Mobile */
 @media (max-width: 640px) {
@@ -283,40 +268,24 @@ button, a { touch-action: manipulation; }
   /* Bigger tap targets for the title list. */
   .movie-link { min-height: 56px; padding: 14px 4px; }
 
-  /* Player: transport row, then a select row with proper touch targets. */
-  #vol-input { display: none; }
-  .player-top, .player-bottom {
-    padding-left: max(10px, env(safe-area-inset-left));
-    padding-right: max(10px, env(safe-area-inset-right));
-  }
-  .controls-row { flex-direction: column; align-items: stretch; gap: 6px; flex-wrap: nowrap; }
-  .controls-group { flex-wrap: nowrap; justify-content: space-between; min-width: 0; }
-  .controls-row .controls-group:last-child { gap: 6px; }
-  .ctrl-select { flex: 1 1 0; min-width: 0; max-width: none; min-height: 44px; font-size: 0.85rem; }
+  .track-row { flex-wrap: nowrap; }
+  .ctrl-select { flex: 1 1 0; }
   #sel-speed { flex: 0 1 58px; }
-  .ctrl-btn { padding: 0 6px; }
-  .player-banner { bottom: 150px; left: 10px; right: 10px; }
 }
 
 @media (max-width: 380px) {
   .brand span:last-child { display: none; }
 }
 
-/* Landscape phones (how video is usually watched): keep controls to one row
-   so they don't cover ~40% of the short screen height. */
+/* Landscape phones: shrink the video area so the page fits without scrolling. */
 @media (max-height: 500px) and (orientation: landscape) {
-  .player-top, .player-bottom {
-    padding-top: max(8px, env(safe-area-inset-top));
-    padding-bottom: max(8px, env(safe-area-inset-bottom));
-    padding-left: max(12px, env(safe-area-inset-left));
-    padding-right: max(12px, env(safe-area-inset-right));
-  }
+  .player-page { gap: 6px; padding-top: calc(6px + env(safe-area-inset-top)); }
   .player-mode { display: none; }
-  .seek-wrap { padding: 8px 0; }
-  .controls-row { flex-direction: row; flex-wrap: nowrap; gap: 6px; }
-  .controls-group { flex-wrap: nowrap; min-width: 0; }
-  #vol-input { display: none; }
-  .ctrl-select { flex: 1 1 0; min-width: 0; max-width: 170px; min-height: 40px; }
-  #sel-speed { flex: 0 1 54px; }
-  .player-banner { bottom: 84px; }
+  .native-video {
+    max-height: calc(100vh - 128px);
+    max-height: calc(100dvh - 128px);
+  }
+  .track-row { flex-wrap: nowrap; }
+  .ctrl-select { min-height: 40px; }
+  #sel-speed { flex: 0 1 58px; }
 }
