@@ -1,5 +1,4 @@
-// PocketFilm Default Web Player — feeds the browser's built-in <video controls>
-// with zero custom player UI, applying saved quality/language preferences & progress.
+// PocketFilm Default Web Player — pure browser <video controls>, freeze-resistant startup & fallback.
 (() => {
   'use strict';
 
@@ -12,6 +11,7 @@
   let prefs = null;
   let lastSavedPos = -1;
   let retryCount = 0;
+  let stallTimer = null;
   let currentQuality = 'original';
   let currentAudioIndex = null;
   let currentSubtitleId = null;
@@ -20,29 +20,32 @@
 
   function detectCapabilities() {
     const test = document.createElement('video');
-    const can = (mime) => test.canPlayType(mime) !== '';
+    // Require "probably" for containers/codecs that often return false-positive "maybe" (like MKV/AC3).
+    const canStrict = (mime) => test.canPlayType(mime) === 'probably';
+    const canLoose = (mime) => test.canPlayType(mime) !== '';
+
     const containers = [];
-    if (can('video/mp4')) containers.push('mp4', 'm4v');
-    if (can('video/webm')) containers.push('webm');
-    if (can('video/x-matroska')) containers.push('mkv');
-    if (can('video/quicktime')) containers.push('mov');
+    if (canLoose('video/mp4')) containers.push('mp4', 'm4v');
+    if (canStrict('video/webm; codecs="vp9,opus"')) containers.push('webm');
 
     const video_codecs = [];
-    if (can('video/mp4; codecs="avc1.42E01E"')) video_codecs.push('h264');
-    if (can('video/mp4; codecs="hvc1.1.6.L93.B0"') || can('video/mp4; codecs="hev1.1.6.L93.B0"')) video_codecs.push('hevc');
-    if (can('video/mp4; codecs="av01.0.05M.08"')) video_codecs.push('av1');
-    if (can('video/webm; codecs="vp9"')) video_codecs.push('vp9');
-    if (can('video/webm; codecs="vp8"')) video_codecs.push('vp8');
+    if (canStrict('video/mp4; codecs="avc1.42E01E"') || canStrict('video/mp4; codecs="avc1.640028"')) {
+      video_codecs.push('h264');
+    }
+    if (canStrict('video/mp4; codecs="hvc1.1.6.L93.B0"') || canStrict('video/mp4; codecs="hev1.1.6.L93.B0"')) {
+      video_codecs.push('hevc');
+    }
+    if (canStrict('video/mp4; codecs="av01.0.05M.08"')) video_codecs.push('av1');
+    if (canStrict('video/webm; codecs="vp9"')) video_codecs.push('vp9');
+    if (canStrict('video/webm; codecs="vp8"')) video_codecs.push('vp8');
 
     const audio_codecs = [];
-    if (can('audio/mp4; codecs="mp4a.40.2"')) audio_codecs.push('aac');
-    if (can('audio/webm; codecs="opus"')) audio_codecs.push('opus');
-    if (can('audio/mpeg')) audio_codecs.push('mp3');
-    if (can('audio/ogg; codecs="vorbis"')) audio_codecs.push('vorbis');
-    if (can('audio/mp4; codecs="ac-3"')) audio_codecs.push('ac3');
-    if (can('audio/mp4; codecs="ec-3"')) audio_codecs.push('eac3');
+    if (canStrict('audio/mp4; codecs="mp4a.40.2"') || canLoose('audio/mp4')) audio_codecs.push('aac');
+    if (canStrict('audio/webm; codecs="opus"')) audio_codecs.push('opus');
+    if (canLoose('audio/mpeg')) audio_codecs.push('mp3');
+    if (canStrict('audio/ogg; codecs="vorbis"')) audio_codecs.push('vorbis');
 
-    const supports_hls = can('application/vnd.apple.mpegurl') || can('application/x-mpegURL');
+    const supports_hls = canLoose('application/vnd.apple.mpegurl') || canLoose('application/x-mpegURL');
     const supports_hdr10 = window.matchMedia && window.matchMedia('(dynamic-range: high)').matches;
 
     return {
@@ -112,38 +115,39 @@
     });
   }
 
+  function appendQuery(baseUrl, extraPairs) {
+    const url = new URL(baseUrl, location.origin);
+    extraPairs.forEach(([k, v]) => url.searchParams.set(k, String(v)));
+    return url.pathname + url.search;
+  }
+
   function buildSource(quality, pos = 0) {
-    const qs = [];
-    if (QUALITY_HEIGHTS.includes(parseInt(quality, 10))) qs.push(`max_height=${quality}`);
-    if (pos > 0.5) qs.push(`start=${pos.toFixed(1)}`);
-    if (currentAudioIndex != null) qs.push(`audio=${currentAudioIndex}`);
-    const withQs = (base) => (qs.length ? `${base}?${qs.join('&')}` : base);
+    const extra = [];
+    if (QUALITY_HEIGHTS.includes(parseInt(quality, 10))) extra.push(['max_height', quality]);
+    if (pos > 0.5) extra.push(['start', pos.toFixed(1)]);
+    if (currentAudioIndex != null) extra.push(['audio', currentAudioIndex]);
 
     if (/^\d+$/.test(String(quality))) {
-      return { url: withQs(`/api/transcode/${encodeURIComponent(movie.id)}`), seekViaParam: true };
+      return {
+        url: appendQuery(`/api/transcode/${encodeURIComponent(movie.id)}`, extra),
+        seekViaParam: true,
+      };
     }
     if (plan.method === 'direct_play') {
       return { url: plan.stream_url, seekViaParam: false };
     }
-    return { url: withQs(plan.stream_url), seekViaParam: true };
-  }
-
-  function loadSource(src, seekTo = 0) {
-    video.src = src;
-    video.load();
-    const onReady = () => {
-      video.removeEventListener('loadedmetadata', onReady);
-      attachSubtitles();
-      if (seekTo > 1 && !src.includes('start=')) {
-        try { video.currentTime = seekTo; } catch {}
-      }
-      const p = video.play();
-      if (p && typeof p.catch === 'function') p.catch(() => {});
+    return {
+      url: appendQuery(plan.stream_url, extra),
+      seekViaParam: true,
     };
-    video.addEventListener('loadedmetadata', onReady);
   }
 
-  video.addEventListener('error', () => {
+  function tryStartPlay() {
+    const p = video.play();
+    if (p && typeof p.catch === 'function') p.catch(() => {});
+  }
+
+  function fallbackFromFreeze() {
     if (!movie || !plan) return;
     const pos = video.currentTime || 0;
     const src = video.currentSrc || '';
@@ -153,18 +157,81 @@
       loadSource(`/api/remux/${encodeURIComponent(movie.id)}?start=${pos.toFixed(1)}${audioQS}`, 0);
       return;
     }
-    if (retryCount === 1 && src.includes('/api/remux/')) {
+    if (retryCount <= 1 && src.includes('/api/remux/')) {
       retryCount = 2;
       loadSource(`/api/transcode/${encodeURIComponent(movie.id)}?start=${pos.toFixed(1)}&max_height=720${audioQS}`, 0);
       return;
     }
     if (retryCount < 3) {
       retryCount += 1;
-      setTimeout(() => loadSource(src || plan.stream_url, pos), 1500 * retryCount);
+      setTimeout(() => loadSource(src || plan.stream_url, pos), 1200 * retryCount);
     }
+  }
+
+  function loadSource(src, seekTo = 0) {
+    clearTimeout(stallTimer);
+    let started = false;
+
+    const cleanup = () => {
+      video.removeEventListener('loadedmetadata', onMeta);
+      video.removeEventListener('seeked', onSeeked);
+      video.removeEventListener('canplay', onCanPlay);
+    };
+
+    const onCanPlay = () => {
+      if (started) return;
+      started = true;
+      clearTimeout(stallTimer);
+      cleanup();
+      attachSubtitles();
+      tryStartPlay();
+    };
+
+    const onSeeked = () => {
+      video.removeEventListener('seeked', onSeeked);
+      onCanPlay();
+    };
+
+    const onMeta = () => {
+      video.removeEventListener('loadedmetadata', onMeta);
+      const dur = video.duration || movie.duration_secs || 0;
+      if (seekTo > 2 && !src.includes('start=') && (!dur || seekTo < dur - 5)) {
+        video.addEventListener('seeked', onSeeked);
+        try {
+          video.currentTime = seekTo;
+          return;
+        } catch {}
+      }
+      if (video.readyState >= 3) {
+        onCanPlay();
+      } else {
+        video.addEventListener('canplay', onCanPlay);
+      }
+    };
+
+    video.addEventListener('loadedmetadata', onMeta);
+    video.addEventListener('canplay', onCanPlay);
+
+    // If a stream hangs before first frame for >8s, automatically step down to Remux / Transcode.
+    stallTimer = setTimeout(() => {
+      if (!started && video.readyState < 3 && retryCount < 2) {
+        cleanup();
+        fallbackFromFreeze();
+      }
+    }, 8000);
+
+    video.src = src;
+  }
+
+  video.addEventListener('error', () => {
+    clearTimeout(stallTimer);
+    fallbackFromFreeze();
   });
 
-  video.addEventListener('playing', () => { retryCount = 0; });
+  video.addEventListener('playing', () => {
+    clearTimeout(stallTimer);
+    retryCount = 0;
+  });
   video.addEventListener('pause', () => saveProgress(true));
   video.addEventListener('timeupdate', () => saveProgress(false));
   video.addEventListener('ended', () => {
@@ -210,7 +277,6 @@
         currentSubtitleId = subMatch ? subMatch.id : null;
       }
 
-      // Quality comes from Settings; ignore heights larger than source
       let q = normalizeQuality(prefs?.preferred_quality);
       if (/^\d+$/.test(q) && movie.height && parseInt(q, 10) >= movie.height) q = 'original';
       currentQuality = q;

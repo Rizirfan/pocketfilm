@@ -28,7 +28,7 @@ pub fn spawn_fmp4_stream(
     metrics: PerformanceMetrics,
 ) -> AppResult<Response> {
     let mut cmd = Command::new(&opts.ffmpeg_bin);
-    cmd.args(["-v", "error", "-nostdin"]);
+    cmd.args(["-v", "error", "-nostdin", "-fflags", "+genpts"]);
 
     if let Some(start) = opts.start_secs {
         if start > 0.5 && start.is_finite() {
@@ -52,9 +52,11 @@ pub fn spawn_fmp4_stream(
             "-c:v",
             "libx264",
             "-preset",
-            "veryfast",
+            "ultrafast",
+            "-tune",
+            "zerolatency",
             "-crf",
-            "23",
+            "24",
             "-pix_fmt",
             "yuv420p",
         ]);
@@ -67,11 +69,13 @@ pub fn spawn_fmp4_stream(
     if opts.audio_copy {
         cmd.args(["-c:a", "copy"]);
     } else {
-        cmd.args(["-c:a", "aac", "-b:a", "192k", "-ac", "2"]);
+        cmd.args(["-c:a", "aac", "-b:a", "160k", "-ac", "2"]);
     }
 
     cmd.args([
         "-sn",
+        "-max_muxing_queue_size",
+        "1024",
         "-movflags",
         "frag_keyframe+empty_moov+default_base_moof",
         "-f",

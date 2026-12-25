@@ -1,10 +1,10 @@
-// PocketFilm — Clean Movie Name List, Default Browser Player, Apple & Google Settings
+// PocketFilm — Apple UI (Dark & Light modes), Movie Name List, Default Browser Player
 (() => {
   'use strict';
 
   const state = {
     view: 'movies',
-    theme: localStorage.getItem('pf-theme') === 'google' ? 'google' : 'apple',
+    mode: localStorage.getItem('pf-mode') === 'light' ? 'light' : 'dark',
     movies: [],
     search: '',
     prefs: null,
@@ -13,14 +13,14 @@
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
-  function applyTheme(theme) {
-    state.theme = theme === 'google' ? 'google' : 'apple';
-    document.documentElement.dataset.theme = state.theme;
-    localStorage.setItem('pf-theme', state.theme);
+  function applyMode(mode) {
+    state.mode = mode === 'light' ? 'light' : 'dark';
+    document.documentElement.dataset.mode = state.mode;
+    localStorage.setItem('pf-mode', state.mode);
     const metaTheme = $('meta[name="theme-color"]');
-    if (metaTheme) metaTheme.content = state.theme === 'google' ? '#111318' : '#000000';
-    $$('[data-set-theme]').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.setTheme === state.theme);
+    if (metaTheme) metaTheme.content = state.mode === 'light' ? '#f2f2f7' : '#000000';
+    $$('[data-set-mode]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.setMode === state.mode);
     });
   }
 
@@ -49,7 +49,7 @@
     return '';
   }
 
-  function toast(msg, ms = 2500) {
+  function toast(msg, ms = 2400) {
     const el = $('#toast');
     el.textContent = msg;
     el.hidden = false;
@@ -142,8 +142,8 @@
         <span class="page-count">${res.total}</span>
       </div>
       <div class="search-box">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input id="movie-search" type="search" placeholder="Search movies" value="${esc(state.search)}" autocomplete="off">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="movie-search" type="search" placeholder="Search" value="${esc(state.search)}" autocomplete="off">
       </div>
       <div id="movie-list-wrap">${renderMovieRows(state.movies)}</div>`;
 
@@ -179,7 +179,7 @@
     } catch (err) {
       toast(err.message);
     } finally {
-      if (btn) { btn.disabled = false; btn.textContent = 'Scan Library'; }
+      if (btn) { btn.disabled = false; btn.textContent = 'Scan Now'; }
     }
   }
 
@@ -205,11 +205,10 @@
         <div class="setting-row">
           <div class="setting-label">
             <div class="setting-title">Theme</div>
-            <div class="setting-desc">Switch between Apple and Google style</div>
           </div>
           <div class="segmented" role="group" aria-label="Theme">
-            <button type="button" data-set-theme="apple" class="${state.theme === 'apple' ? 'active' : ''}">Apple</button>
-            <button type="button" data-set-theme="google" class="${state.theme === 'google' ? 'active' : ''}">Google</button>
+            <button type="button" data-set-mode="dark" class="${state.mode === 'dark' ? 'active' : ''}">Dark</button>
+            <button type="button" data-set-mode="light" class="${state.mode === 'light' ? 'active' : ''}">Light</button>
           </div>
         </div>
       </div>
@@ -218,10 +217,10 @@
       <div class="list-group">
         <div class="setting-row">
           <div class="setting-label">
-            <div class="setting-title">Video Quality</div>
-            <div class="setting-desc">Original uses Direct Play with zero re-encoding</div>
+            <div class="setting-title">Quality</div>
+            <div class="setting-desc">Original plays directly without re-encoding</div>
           </div>
-          <select id="set-quality" class="setting-select" aria-label="Video Quality">
+          <select id="set-quality" class="setting-select" aria-label="Quality">
             ${[
               ['original', 'Original'],
               ['1080p', '1080p'],
@@ -234,9 +233,9 @@
 
         <div class="setting-row">
           <div class="setting-label">
-            <div class="setting-title">Default Speed</div>
+            <div class="setting-title">Playback Speed</div>
           </div>
-          <select id="set-speed" class="setting-select" aria-label="Default Speed">
+          <select id="set-speed" class="setting-select" aria-label="Playback Speed">
             ${[0.75, 1, 1.25, 1.5, 2].map((s) => `<option value="${s}" ${Number(prefs.default_playback_speed) === s ? 'selected' : ''}>${s}x</option>`).join('')}
           </select>
         </div>
@@ -281,8 +280,8 @@
         </div>
       </div>`;
 
-    $$('[data-set-theme]', main).forEach((btn) => {
-      btn.addEventListener('click', () => applyTheme(btn.dataset.setTheme));
+    $$('[data-set-mode]', main).forEach((btn) => {
+      btn.addEventListener('click', () => applyMode(btn.dataset.setMode));
     });
 
     const collectAndSave = () => {
@@ -311,7 +310,7 @@
     navigator.serviceWorker.register('/sw.js').catch(() => {});
   }
 
-  applyTheme(state.theme);
+  applyMode(state.mode);
   bindNav(document);
 
   const hash = (location.hash || '').slice(1);

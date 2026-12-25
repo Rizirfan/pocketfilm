@@ -1,69 +1,63 @@
 /* ==========================================================================
-   PocketFilm — Clean Movie List + Proper Apple & Google Settings Layout
+   PocketFilm — Apple Human Interface (iOS / macOS) Dark & Light Themes
    ========================================================================== */
 
 :root,
-:root[data-theme="apple"] {
+:root[data-mode="dark"] {
+  color-scheme: dark;
   --bg: #000000;
   --bg-grouped: #1c1c1e;
   --bg-row-hover: #2c2c2e;
   --bg-input: #2c2c2e;
-  --nav-bg: rgba(20, 20, 22, 0.78);
-  --nav-blur: saturate(180%) blur(20px);
+  --nav-bg: rgba(22, 22, 24, 0.78);
   --text: #ffffff;
   --text-secondary: #8e8e93;
   --text-tertiary: #636366;
   --accent: #0a84ff;
-  --primary-bg: #0a84ff;
-  --primary-fg: #ffffff;
-  --pill-active-bg: rgba(255, 255, 255, 0.14);
-  --pill-active-fg: #ffffff;
-  --bnav-active-bg: transparent;
-  --bnav-active-fg: #0a84ff;
+  --accent-fg: #ffffff;
+  --switch-on: #30d158;
+  --switch-off: #39393d;
+  --seg-bg: #2c2c2e;
+  --seg-active: #636366;
+  --seg-active-fg: #ffffff;
   --separator: rgba(84, 84, 88, 0.65);
-  --border: rgba(255, 255, 255, 0.1);
-  --radius-group: 12px;
-  --radius-control: 10px;
-  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif;
+  --pill-bg: rgba(10, 132, 255, 0.16);
 }
 
-:root[data-theme="google"] {
-  --bg: #111318;
-  --bg-grouped: #1b1e25;
-  --bg-row-hover: #252932;
-  --bg-input: #252932;
-  --nav-bg: rgba(17, 19, 24, 0.94);
-  --nav-blur: blur(8px);
-  --text: #e3e3e9;
-  --text-secondary: #9da1ac;
-  --text-tertiary: #737884;
-  --accent: #a8c7fa;
-  --primary-bg: #a8c7fa;
-  --primary-fg: #041e49;
-  --pill-active-bg: #004a77;
-  --pill-active-fg: #c2e7ff;
-  --bnav-active-bg: #004a77;
-  --bnav-active-fg: #c2e7ff;
-  --separator: rgba(255, 255, 255, 0.08);
-  --border: #383d48;
-  --radius-group: 20px;
-  --radius-control: 999px;
-  --font: "Google Sans", Roboto, "Segoe UI", system-ui, -apple-system, sans-serif;
+:root[data-mode="light"] {
+  color-scheme: light;
+  --bg: #f2f2f7;
+  --bg-grouped: #ffffff;
+  --bg-row-hover: #e5e5ea;
+  --bg-input: rgba(118, 118, 128, 0.12);
+  --nav-bg: rgba(249, 249, 249, 0.82);
+  --text: #000000;
+  --text-secondary: #6c6c70;
+  --text-tertiary: #aeaeb2;
+  --accent: #007aff;
+  --accent-fg: #ffffff;
+  --switch-on: #34c759;
+  --switch-off: rgba(120, 120, 128, 0.24);
+  --seg-bg: rgba(118, 118, 128, 0.12);
+  --seg-active: #ffffff;
+  --seg-active-fg: #000000;
+  --separator: rgba(60, 60, 67, 0.18);
+  --pill-bg: rgba(0, 122, 255, 0.12);
 }
 
 :root {
-  --nav-h: 56px;
-  --bottom-nav-h: 58px;
-  --max-w: 840px;
-  --pad-x: clamp(14px, 4vw, 28px);
-  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --nav-h: 54px;
+  --bottom-nav-h: 56px;
+  --max-w: 780px;
+  --pad-x: clamp(16px, 4vw, 24px);
+  --ease: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
 
 html {
   background: var(--bg);
-  color-scheme: dark;
   -webkit-text-size-adjust: 100%;
 }
 
@@ -73,7 +67,7 @@ body {
   color: var(--text);
   font-family: var(--font);
   font-size: 15px;
-  line-height: 1.45;
+  line-height: 1.42;
   -webkit-font-smoothing: antialiased;
   min-height: 100dvh;
   overflow-x: hidden;
@@ -81,12 +75,15 @@ body {
 
 a { color: inherit; text-decoration: none; }
 button, input, select { font: inherit; color: inherit; }
-button { cursor: pointer; background: none; border: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+button {
+  cursor: pointer; background: none; border: none;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
 
 /* Brand */
 .brand {
   display: inline-flex; align-items: center; gap: 9px;
-  font-weight: 650; font-size: 1.06rem; letter-spacing: -0.02em;
+  font-weight: 650; font-size: 1.05rem; letter-spacing: -0.02em;
 }
 .brand-mark {
   width: 24px; height: 18px; border-radius: 5px;
@@ -104,15 +101,15 @@ button { cursor: pointer; background: none; border: none; -webkit-tap-highlight-
   left: 15px; top: 7px; border-left-width: 11px; border-top-width: 7px; border-bottom-width: 7px;
 }
 
-/* Top Navigation */
+/* Top Bar (Frosted Apple Translucent) */
 .topbar {
   position: sticky; top: 0; z-index: 40;
   height: calc(var(--nav-h) + env(safe-area-inset-top));
   padding-top: env(safe-area-inset-top);
   background: var(--nav-bg);
-  backdrop-filter: var(--nav-blur);
-  -webkit-backdrop-filter: var(--nav-blur);
-  border-bottom: 1px solid var(--separator);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 0.5px solid var(--separator);
 }
 .topbar-inner {
   max-width: var(--max-w); height: 100%; margin: 0 auto;
@@ -121,39 +118,31 @@ button { cursor: pointer; background: none; border: none; -webkit-tap-highlight-
 }
 .nav-links { display: flex; align-items: center; gap: 4px; }
 .nav-link {
-  padding: 7px 15px; border-radius: 999px; font-size: 0.88rem; font-weight: 500;
-  color: var(--text-secondary); transition: background 0.15s, color 0.15s;
+  padding: 6px 14px; border-radius: 8px; font-size: 0.88rem; font-weight: 500;
+  color: var(--text-secondary); transition: color 0.15s, background 0.15s;
 }
-.nav-link:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); }
+.nav-link:hover { color: var(--text); }
 .nav-link.active {
-  background: var(--pill-active-bg); color: var(--pill-active-fg); font-weight: 600;
+  color: var(--accent); background: var(--pill-bg); font-weight: 600;
 }
 
-/* Mobile Bottom Nav */
+/* Mobile Tab Bar */
 .bottom-nav {
   display: none; position: fixed; bottom: 0; left: 0; right: 0; z-index: 45;
   height: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom));
   padding-bottom: env(safe-area-inset-bottom);
   background: var(--nav-bg);
-  backdrop-filter: var(--nav-blur);
-  -webkit-backdrop-filter: var(--nav-blur);
-  border-top: 1px solid var(--separator);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border-top: 0.5px solid var(--separator);
   align-items: center; justify-content: space-around;
 }
 .bottom-nav button {
   flex: 1; height: 100%;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  font-size: 0.7rem; font-weight: 500; color: var(--text-secondary);
+  font-size: 0.68rem; font-weight: 500; color: var(--text-secondary);
 }
-.bnav-pill {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 56px; height: 28px; border-radius: 999px;
-  transition: background 0.15s var(--ease), color 0.15s var(--ease);
-}
-.bottom-nav button.active { color: var(--bnav-active-fg); font-weight: 600; }
-.bottom-nav button.active .bnav-pill {
-  background: var(--bnav-active-bg); color: var(--bnav-active-fg);
-}
+.bottom-nav button.active { color: var(--accent); font-weight: 600; }
 
 /* Main Container */
 .app-main {
@@ -163,62 +152,48 @@ button { cursor: pointer; background: none; border: none; -webkit-tap-highlight-
 
 .page-title-row {
   display: flex; align-items: baseline; justify-content: space-between;
-  gap: 12px; margin-bottom: 14px;
+  gap: 12px; margin-bottom: 12px;
 }
 .page-title-row h1 {
-  font-size: clamp(1.65rem, 4vw, 2.1rem); font-weight: 700;
-  letter-spacing: -0.025em; margin: 0;
+  font-size: clamp(1.75rem, 4.5vw, 2.15rem); font-weight: 700;
+  letter-spacing: -0.028em; margin: 0;
 }
-.page-count { font-size: 0.85rem; color: var(--text-secondary); }
+.page-count { font-size: 0.86rem; color: var(--text-secondary); }
 
-/* Search Input */
+/* Apple Search Field */
 .search-box {
-  display: flex; align-items: center; gap: 10px;
-  background: var(--bg-grouped); border: 1px solid var(--separator);
-  border-radius: var(--radius-control); padding: 0 14px; margin-bottom: 18px;
-}
-:root[data-theme="apple"] .search-box {
-  background: var(--bg-input); border-color: transparent; border-radius: 10px;
-}
-:root[data-theme="google"] .search-box {
-  border-radius: 28px;
+  display: flex; align-items: center; gap: 8px;
+  background: var(--bg-input); border-radius: 10px;
+  padding: 0 12px; margin-bottom: 18px;
 }
 .search-box svg { color: var(--text-secondary); flex-shrink: 0; }
 .search-box input {
-  width: 100%; min-height: 42px; background: transparent; border: none; outline: none; font-size: 0.96rem;
+  width: 100%; min-height: 38px; background: transparent; border: none; outline: none; font-size: 0.96rem;
 }
 .search-box input::placeholder { color: var(--text-secondary); }
 
-/* Grouped List (Apple Inset Grouped / Google M3 Container List) */
+/* Apple Inset Grouped List */
 .section-label {
-  font-size: 0.76rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em;
-  color: var(--text-secondary); margin: 22px 0 8px 14px;
+  font-size: 0.78rem; font-weight: 500; text-transform: uppercase; letter-spacing: 0.03em;
+  color: var(--text-secondary); margin: 24px 0 7px 16px;
 }
-:root[data-theme="google"] .section-label {
-  text-transform: none; letter-spacing: 0; font-size: 0.86rem; color: var(--accent); margin-left: 16px;
-}
-
 .list-group {
   background: var(--bg-grouped);
-  border-radius: var(--radius-group);
+  border-radius: 12px;
   overflow: hidden;
-}
-:root[data-theme="google"] .list-group {
-  border: 1px solid var(--separator);
 }
 
 /* Movie Row */
 .movie-row {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  width: 100%; min-height: 54px; padding: 12px 16px;
+  width: 100%; min-height: 52px; padding: 11px 16px;
   text-align: left; position: relative;
-  transition: background 0.12s var(--ease);
+  transition: background 0.1s var(--ease);
 }
 .movie-row + .movie-row::before {
   content: ""; position: absolute; top: 0; right: 0; left: 16px;
-  height: 1px; background: var(--separator);
+  height: 0.5px; background: var(--separator);
 }
-:root[data-theme="google"] .movie-row + .movie-row::before { left: 0; }
 .movie-row:hover, .movie-row:active { background: var(--bg-row-hover); }
 .movie-row-main { min-width: 0; flex: 1; }
 .movie-name {
@@ -226,7 +201,7 @@ button { cursor: pointer; background: none; border: none; -webkit-tap-highlight-
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .movie-meta {
-  font-size: 0.78rem; color: var(--text-secondary); margin-top: 2px;
+  font-size: 0.78rem; color: var(--text-secondary); margin-top: 1px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .movie-row-right {
@@ -234,102 +209,91 @@ button { cursor: pointer; background: none; border: none; -webkit-tap-highlight-
   color: var(--text-tertiary); font-size: 0.8rem;
 }
 .resume-pill {
-  font-size: 0.72rem; font-weight: 600; color: var(--accent);
-  padding: 2px 8px; border-radius: 999px;
-  background: rgba(168, 199, 250, 0.12);
+  font-size: 0.74rem; font-weight: 600; color: var(--accent);
+  padding: 2px 8px; border-radius: 999px; background: var(--pill-bg);
 }
 
-/* Settings Rows (Proper Apple iOS & Google Material 3 Pattern) */
+/* Apple Grouped Settings Rows */
 .setting-row {
   display: flex; align-items: center; justify-content: space-between; gap: 14px;
-  min-height: 54px; padding: 10px 16px; position: relative;
+  min-height: 48px; padding: 10px 16px; position: relative;
 }
 .setting-row + .setting-row::before {
   content: ""; position: absolute; top: 0; right: 0; left: 16px;
-  height: 1px; background: var(--separator);
+  height: 0.5px; background: var(--separator);
 }
-:root[data-theme="google"] .setting-row + .setting-row::before { left: 0; }
 .setting-label { min-width: 0; }
-.setting-title { font-size: 0.95rem; font-weight: 500; }
+.setting-title { font-size: 0.95rem; font-weight: 450; }
 .setting-desc { font-size: 0.78rem; color: var(--text-secondary); margin-top: 1px; }
 
-/* Apple Segmented Control / Google M3 Segmented Button */
+/* Apple Segmented Control (Dark | Light) */
 .segmented {
   display: inline-flex; align-items: center; padding: 2px;
-  border-radius: 9px; background: var(--bg-input);
-}
-:root[data-theme="google"] .segmented {
-  border-radius: 999px; padding: 3px; border: 1px solid var(--border);
+  border-radius: 9px; background: var(--seg-bg);
 }
 .segmented button {
-  padding: 6px 14px; border-radius: 7px; font-size: 0.82rem; font-weight: 600;
+  padding: 5px 14px; border-radius: 7px; font-size: 0.82rem; font-weight: 550;
   color: var(--text-secondary); transition: background 0.15s, color 0.15s;
 }
-:root[data-theme="google"] .segmented button { border-radius: 999px; }
 .segmented button.active {
-  background: var(--primary-bg); color: var(--primary-fg);
-}
-:root[data-theme="apple"] .segmented button.active {
-  background: #636366; color: #fff;
+  background: var(--seg-active); color: var(--seg-active-fg);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
 }
 
-/* Select Pickers */
+/* Pickers */
 .setting-select {
-  min-height: 36px; padding: 0 12px; border-radius: var(--radius-control);
+  min-height: 34px; padding: 0 10px; border-radius: 8px;
   background: var(--bg-input); color: var(--text);
-  border: 1px solid var(--separator); font-size: 0.86rem; outline: none;
+  border: none; font-size: 0.88rem; outline: none;
 }
-.setting-select:focus { border-color: var(--accent); }
 .setting-input {
-  width: 78px; min-height: 36px; padding: 0 10px; text-align: center;
-  border-radius: var(--radius-control); background: var(--bg-input);
-  border: 1px solid var(--separator); font-size: 0.86rem; outline: none;
+  width: 72px; min-height: 34px; padding: 0 8px; text-align: center;
+  border-radius: 8px; background: var(--bg-input);
+  border: none; font-size: 0.88rem; outline: none;
 }
-.setting-input:focus { border-color: var(--accent); }
 
-/* Native-style Switch (Apple iOS green / Google M3 pill) */
+/* iOS Switch */
 .switch {
   appearance: none; -webkit-appearance: none; position: relative;
-  width: 48px; height: 28px; border-radius: 999px; flex-shrink: 0;
-  background: var(--bg-input); border: 1px solid var(--border);
-  cursor: pointer; transition: background 0.18s var(--ease), border-color 0.18s;
+  width: 50px; height: 30px; border-radius: 999px; flex-shrink: 0;
+  background: var(--switch-off);
+  cursor: pointer; transition: background 0.2s var(--ease);
 }
 .switch::after {
-  content: ""; position: absolute; top: 3px; left: 3px;
-  width: 20px; height: 20px; border-radius: 50%; background: #fff;
-  transition: transform 0.18s var(--ease);
+  content: ""; position: absolute; top: 2px; left: 2px;
+  width: 26px; height: 26px; border-radius: 50%; background: #ffffff;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.22);
+  transition: transform 0.2s var(--ease);
 }
-.switch:checked { background: #30d158; border-color: #30d158; }
-:root[data-theme="google"] .switch:checked { background: var(--primary-bg); border-color: var(--primary-bg); }
-:root[data-theme="google"] .switch:checked::after { background: var(--primary-fg); }
+.switch:checked { background: var(--switch-on); }
 .switch:checked::after { transform: translateX(20px); }
 
-/* Action Row Button */
+/* Apple Action Button */
 .btn-action {
-  min-height: 36px; padding: 0 16px; border-radius: var(--radius-control);
-  background: var(--primary-bg); color: var(--primary-fg);
-  font-size: 0.84rem; font-weight: 600; white-space: nowrap;
+  min-height: 34px; padding: 0 14px; border-radius: 8px;
+  background: var(--accent); color: var(--accent-fg);
+  font-size: 0.85rem; font-weight: 600; white-space: nowrap;
 }
-.btn-action:disabled { opacity: 0.55; }
+.btn-action:disabled { opacity: 0.5; }
 
 /* Empty State, Toast, Offline */
 .empty-box {
-  background: var(--bg-grouped); border-radius: var(--radius-group);
+  background: var(--bg-grouped); border-radius: 12px;
   padding: 40px 20px; text-align: center; color: var(--text-secondary);
 }
 .empty-box p { margin: 0 0 14px; }
 .toast {
   position: fixed; bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom) + 14px); left: 50%;
   transform: translateX(-50%); max-width: calc(100vw - 32px);
-  background: var(--bg-grouped); color: var(--text); border: 1px solid var(--border);
-  padding: 10px 18px; border-radius: 999px; font-size: 0.84rem; z-index: 120;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  background: var(--bg-grouped); color: var(--text); border: 0.5px solid var(--separator);
+  padding: 9px 18px; border-radius: 999px; font-size: 0.84rem; z-index: 120;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
 }
 .toast[hidden] { display: none; }
 .offline-body { min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 20px; }
 .offline-card {
   width: min(380px, 100%); background: var(--bg-grouped);
-  border-radius: var(--radius-group); padding: 30px; text-align: center;
+  border-radius: 14px; padding: 30px; text-align: center;
 }
 .offline-card h1 { font-size: 1.25rem; margin: 0 0 8px; }
 .offline-card p { color: var(--text-secondary); font-size: 0.9rem; margin: 0 0 20px; }

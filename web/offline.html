@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#000000">
   <title>Offline — PocketFilm</title>
   <script>
-    (function(){var t=localStorage.getItem('pf-theme');document.documentElement.dataset.theme=(t==='google'||t==='apple')?t:'apple';})();
+    (function(){var m=localStorage.getItem('pf-mode');document.documentElement.dataset.mode=(m==='light'||m==='dark')?m:'dark';})();
   </script>
   <link rel="stylesheet" href="/style.css">
 </head>
@@ -15,7 +15,7 @@
     <div class="brand-mark large" aria-hidden="true"></div>
     <h1>Unable to Connect</h1>
     <p>Check your Wi-Fi or Tailscale connection to reach your PocketFilm server.</p>
-    <button class="btn btn-primary" onclick="location.reload()">Try Again</button>
+    <button class="btn-action" onclick="location.reload()">Try Again</button>
   </main>
 </body>
 </html>

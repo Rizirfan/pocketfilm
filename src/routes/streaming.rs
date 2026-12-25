@@ -19,6 +19,7 @@ pub struct TranscodeParams {
     pub start: Option<f64>,
     pub audio: Option<i32>,
     pub max_height: Option<i32>,
+    pub video_copy: Option<u8>,
 }
 
 /// Direct Play endpoint with HTTP Range / 206 Partial Content support.
@@ -111,17 +112,18 @@ pub async fn transcode_stream(
     let safe_path =
         ensure_path_within_roots(std::path::Path::new(&record.file_path), &state.config.media_dirs)?;
 
-    state.metrics.record_playback_mode("transcode");
+    let copy_video = params.video_copy == Some(1) && params.max_height.is_none();
+    state.metrics.record_playback_mode(if copy_video { "remux" } else { "transcode" });
     spawn_fmp4_stream(
         &safe_path,
         &RemuxOptions {
             ffmpeg_bin: state.config.ffmpeg_bin.clone(),
             start_secs: params.start,
-            video_copy: false,
+            video_copy: copy_video,
             audio_copy: false,
             audio_stream_index: params.audio,
             chunk_size: state.config.stream_chunk_bytes,
-            max_height: params.max_height.or(Some(1080)),
+            max_height: if copy_video { None } else { params.max_height.or(Some(720)) },
         },
         state.metrics.clone(),
     )

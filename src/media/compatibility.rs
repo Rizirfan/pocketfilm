@@ -151,10 +151,16 @@ pub fn decide_playback(
             "Client capability limits exceeded; transcoding to compatible H.264/AAC stream.".to_string()
         };
 
+        let stream_url = if video_copy {
+            format!("/api/transcode/{}?video_copy=1", movie.id)
+        } else {
+            format!("/api/transcode/{}", movie.id)
+        };
+
         return PlaybackDecision {
             method: PlaybackMethod::Transcode,
             reason,
-            stream_url: format!("/api/transcode/{}", movie.id),
+            stream_url,
             mime_type: "video/mp4".to_string(),
             video_copy,
             audio_copy: false,
