@@ -3,33 +3,94 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#090a0f">
+  <meta name="theme-color" content="#000000">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>PocketFilm</title>
+  <script>
+    (function(){var t=localStorage.getItem('pf-theme');document.documentElement.dataset.theme=(t==='google'||t==='apple')?t:'apple';})();
+  </script>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <a href="#home" class="brand" aria-label="PocketFilm Home">
-        <span class="brand-mark" aria-hidden="true"></span>
-        <span>PocketFilm</span>
-      </a>
-      <div class="search-bar">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input id="search-input" type="search" placeholder="Search titles…" autocomplete="off" aria-label="Search titles">
-      </div>
-      <div class="topbar-actions">
-        <button id="scan-btn" class="btn btn-secondary btn-sm" type="button" title="Scan library">Scan</button>
-        <a href="#settings" class="btn btn-ghost btn-sm" id="settings-link">Settings</a>
-      </div>
-    </div>
-  </header>
+  <div id="app-shell">
+    <header id="topbar" class="topbar">
+      <div class="topbar-inner">
+        <div class="topbar-left">
+          <a href="#home" class="brand" data-view="home" aria-label="PocketFilm Home">
+            <span class="brand-mark" aria-hidden="true"></span>
+            <span>PocketFilm</span>
+          </a>
+          <nav class="nav-links" aria-label="Primary">
+            <button class="nav-link" data-view="home">Home</button>
+            <button class="nav-link" data-view="movies">Movies</button>
+            <button class="nav-link" data-view="recent">Recent</button>
+            <button class="nav-link" data-view="continue">Continue</button>
+            <button class="nav-link" data-view="library">Library</button>
+          </nav>
+        </div>
 
-  <main id="app-main" class="app-main" tabindex="-1"></main>
+        <div class="topbar-right">
+          <div class="theme-switch" role="group" aria-label="Interface theme">
+            <button type="button" data-set-theme="apple">Apple</button>
+            <button type="button" data-set-theme="google">Google</button>
+          </div>
+          <button class="icon-btn" data-view="search" aria-label="Search" title="Search">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          </button>
+          <button class="icon-btn" data-view="settings" aria-label="Settings" title="Settings">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09c-.658.003-1.25.396-1.51 1z"/></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="app-main" class="app-main" tabindex="-1"></main>
+
+    <nav class="bottom-nav" aria-label="Mobile navigation">
+      <button data-view="home">
+        <span class="bnav-pill">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>
+        </span>
+        <span>Home</span>
+      </button>
+      <button data-view="movies">
+        <span class="bnav-pill">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 12h18"/></svg>
+        </span>
+        <span>Movies</span>
+      </button>
+      <button data-view="search">
+        <span class="bnav-pill">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        </span>
+        <span>Search</span>
+      </button>
+      <button data-view="library">
+        <span class="bnav-pill">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5V5a2 2 0 0 1 2-2h14v17H6a2 2 0 0 0-2 2z"/></svg>
+        </span>
+        <span>Library</span>
+      </button>
+      <button data-view="settings">
+        <span class="bnav-pill">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.93 4.93l2.12 2.12M16.95 16.95l2.12 2.12M2 12h3M19 12h3M4.93 19.07l2.12-2.12M16.95 7.05l2.12-2.12"/></svg>
+        </span>
+        <span>Settings</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Movie Details Modal -->
+  <div id="detail-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="detail-title" hidden>
+    <div class="modal-panel">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <button id="detail-close" class="modal-close" aria-label="Close details">&times;</button>
+      <div id="detail-content"></div>
+    </div>
+  </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
