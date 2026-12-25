@@ -5,7 +5,8 @@ use axum::body::Body;
 use axum::response::Response;
 use futures_util::stream;
 use http::header::{
-    ACCEPT_RANGES, CACHE_CONTROL, CONTENT_LENGTH, CONTENT_RANGE, CONTENT_TYPE, ETAG,
+    ACCEPT_RANGES, CACHE_CONTROL, CONTENT_DISPOSITION, CONTENT_LENGTH, CONTENT_RANGE,
+    CONTENT_TYPE, ETAG,
 };
 use http::{HeaderMap, HeaderValue, StatusCode};
 use std::io::SeekFrom;
@@ -88,6 +89,8 @@ pub async fn stream_file(
     let mut resp = Response::builder()
         .status(status)
         .header(CONTENT_TYPE, mime_type)
+        // Streamed playback only — never offered as a file download.
+        .header(CONTENT_DISPOSITION, "inline")
         .header(ACCEPT_RANGES, "bytes")
         .header(CONTENT_LENGTH, content_len.to_string())
         .header(CACHE_CONTROL, "private, no-transform, max-age=3600")
