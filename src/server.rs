@@ -26,6 +26,7 @@ pub struct AppState {
     pub rate_limiter: AuthRateLimiter,
     pub ffmpeg_available: bool,
     pub ffprobe_available: bool,
+    pub thumb_semaphore: Arc<tokio::sync::Semaphore>,
 }
 
 async fn request_metrics_and_security_headers(

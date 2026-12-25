@@ -173,22 +173,107 @@ pub async fn artwork(
     Path((movie_id, kind)): Path<(String, String)>,
 ) -> AppResult<Response> {
     let _user = require_user(&state, &headers).await?;
+    if kind != "poster" && kind != "backdrop" {
+        return Err(AppError::BadRequest("Invalid artwork kind.".to_string()));
+    }
+
+    let mid = movie_id.clone();
+    let k = kind.clone();
     let art_path = state
         .db
-        .call(move |conn| library::get_movie_artwork_path(conn, &movie_id, &kind))
-        .await?
-        .ok_or_else(|| AppError::NotFound("Artwork not available.".to_string()))?;
+        .call(move |conn| library::get_movie_artwork_path(conn, &mid, &k))
+        .await?;
 
-    let safe_path = ensure_path_within_roots(std::path::Path::new(&art_path), &state.config.media_dirs)?;
-    let ext = safe_path.extension().and_then(|e| e.to_str()).unwrap_or("jpg");
-    let mime = mime_type_for_extension(ext);
-    let bytes = tokio::fs::read(&safe_path).await?;
+    if let Some(p) = art_path {
+        let safe_path = ensure_path_within_roots(std::path::Path::new(&p), &state.config.media_dirs)?;
+        let ext = safe_path.extension().and_then(|e| e.to_str()).unwrap_or("jpg");
+        let mime = mime_type_for_extension(ext);
+        let bytes = tokio::fs::read(&safe_path).await?;
+        return Ok((
+            StatusCode::OK,
+            [
+                (CONTENT_TYPE, mime.to_string()),
+                (CACHE_CONTROL, "private, max-age=86400".to_string()),
+            ],
+            bytes,
+        )
+            .into_response());
+    }
 
+    if !state.ffmpeg_available {
+        return Err(AppError::NotFound("Artwork not available.".to_string()));
+    }
+
+    let safe_id: String = movie_id
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+        .collect();
+    if safe_id.is_empty() {
+        return Err(AppError::BadRequest("Invalid movie id.".to_string()));
+    }
+
+    let cache_dir = state.config.poster_cache_dir();
+    let cache_path = cache_dir.join(format!("{}_{}.jpg", safe_id, kind));
+
+    if !cache_path.is_file() {
+        let mid_rec = movie_id.clone();
+        let record = state
+            .db
+            .call(move |conn| library::get_movie_file_record(conn, &mid_rec))
+            .await?;
+        let safe_media =
+            ensure_path_within_roots(std::path::Path::new(&record.file_path), &state.config.media_dirs)?;
+
+        // Extract a crisp frame at 12% (poster) or 25% (backdrop) without decoding the whole file.
+        let seek_secs = if record.duration_secs > 40.0 {
+            let pct = if kind == "backdrop" { 0.25 } else { 0.12 };
+            (record.duration_secs * pct).clamp(8.0, 600.0)
+        } else {
+            (record.duration_secs * 0.25).max(0.5)
+        };
+        let scale_w = if kind == "backdrop" { 1280 } else { 720 };
+        let ffmpeg_bin = state.config.ffmpeg_bin.clone();
+        let out_path = cache_path.clone();
+
+        let _permit = state
+            .thumb_semaphore
+            .acquire()
+            .await
+            .map_err(|e| AppError::internal(format!("semaphore: {}", e)))?;
+
+        // Re-check cache after acquiring semaphore in case another request just generated it.
+        if !out_path.is_file() {
+            let _ = tokio::fs::create_dir_all(&cache_dir).await;
+            let status = tokio::process::Command::new(&ffmpeg_bin)
+                .args(["-v", "error", "-y", "-ss", &format!("{:.1}", seek_secs), "-i"])
+                .arg(&safe_media)
+                .args([
+                    "-frames:v",
+                    "1",
+                    "-vf",
+                    &format!("scale={}:-2", scale_w),
+                    "-q:v",
+                    "4",
+                ])
+                .arg(&out_path)
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status()
+                .await;
+
+            if !matches!(status, Ok(s) if s.success()) || !out_path.is_file() {
+                let _ = tokio::fs::remove_file(&out_path).await;
+                return Err(AppError::NotFound("Thumbnail unavailable.".to_string()));
+            }
+        }
+    }
+
+    let bytes = tokio::fs::read(&cache_path).await?;
     Ok((
         StatusCode::OK,
         [
-            (CONTENT_TYPE, mime.to_string()),
-            (CACHE_CONTROL, "private, max-age=86400".to_string()),
+            (CONTENT_TYPE, "image/jpeg".to_string()),
+            (CACHE_CONTROL, "private, max-age=604800".to_string()),
         ],
         bytes,
     )

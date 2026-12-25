@@ -86,6 +86,7 @@ async fn main() {
         rate_limiter: AuthRateLimiter::new(8, 300, 300),
         ffmpeg_available,
         ffprobe_available,
+        thumb_semaphore: Arc::new(tokio::sync::Semaphore::new(2)),
     };
 
     let app = build_router(state);

@@ -1,4 +1,4 @@
-// PocketFilm Frontend — Apple & Google dual-theme UI, zero auth friction, responsive Mobile + PC.
+// PocketFilm Frontend — Apple & Google dual-theme UI, auto video-frame thumbnails, Mobile + PC fit.
 (() => {
   'use strict';
 
@@ -19,7 +19,7 @@
     document.documentElement.dataset.theme = state.theme;
     localStorage.setItem('pf-theme', state.theme);
     const metaTheme = $('meta[name="theme-color"]');
-    if (metaTheme) metaTheme.content = state.theme === 'google' ? '#111318' : '#000000';
+    if (metaTheme) metaTheme.content = state.theme === 'google' ? '#0f1116' : '#000000';
     $$('[data-set-theme]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.setTheme === state.theme);
     });
@@ -81,30 +81,43 @@
     return res.json();
   }
 
+  function attachFallbackHandlers(root) {
+    $$('img[data-fallback-title]', root).forEach((img) => {
+      if (img.dataset.boundFallback) return;
+      img.dataset.boundFallback = '1';
+      img.addEventListener('error', () => {
+        const frame = img.closest('.poster-frame');
+        if (!frame) return;
+        const slate = document.createElement('div');
+        slate.className = 'poster-slate';
+        slate.innerHTML = `
+          <div class="poster-slate-top">${esc(img.dataset.fallbackMeta || 'VIDEO')}</div>
+          <div class="poster-slate-title">${esc(img.dataset.fallbackTitle || '')}</div>`;
+        img.replaceWith(slate);
+      });
+    });
+  }
+
   function renderPosterCard(m) {
     const badge = resBadge(m);
     const pct = m.duration_secs > 0 && m.progress_secs > 5
       ? Math.min(100, Math.round((m.progress_secs / m.duration_secs) * 100))
       : 0;
     const formatTag = [badge, (m.container || '').toUpperCase()].filter(Boolean).join(' · ');
-    const art = m.has_poster
-      ? `<img src="/api/movies/${encodeURIComponent(m.id)}/artwork/poster" alt="${esc(m.title)}" loading="lazy" decoding="async">`
-      : `<div class="poster-slate">
-           <div class="poster-slate-top">${esc(formatTag || 'VIDEO')}</div>
-           <div>
-             <div class="poster-slate-title">${esc(m.title)}</div>
-             ${m.release_year ? `<div class="poster-slate-year">${m.release_year}</div>` : ''}
-           </div>
-         </div>`;
-
     const sub = [m.release_year, formatDuration(m.duration_secs)].filter(Boolean).join(' · ')
       || esc((m.container || 'video').toUpperCase());
 
     return `
       <article class="poster-card" tabindex="0" role="button" data-movie-id="${esc(m.id)}" aria-label="${esc(m.title)}">
         <div class="poster-frame">
-          ${art}
-          ${m.has_poster && badge ? `<span class="poster-badge">${badge}</span>` : ''}
+          <img
+            src="/api/movies/${encodeURIComponent(m.id)}/artwork/poster"
+            alt="${esc(m.title)}"
+            loading="lazy"
+            decoding="async"
+            data-fallback-title="${esc(m.title)}"
+            data-fallback-meta="${esc(formatTag || 'VIDEO')}">
+          ${badge ? `<span class="poster-badge">${badge}</span>` : ''}
           ${pct > 0 && !m.completed ? `<div class="poster-progress"><span style="width:${pct}%"></span></div>` : ''}
         </div>
         <div class="poster-info">
@@ -135,6 +148,8 @@
   }
 
   function bindInteractive(root = document) {
+    attachFallbackHandlers(root);
+
     $$('[data-movie-id]', root).forEach((el) => {
       if (el.dataset.boundMovie) return;
       el.dataset.boundMovie = '1';
@@ -221,9 +236,7 @@
     const f = data.featured;
     let heroHtml = '';
     if (f) {
-      const bgStyle = f.has_backdrop
-        ? `background-image:url('/api/movies/${encodeURIComponent(f.id)}/artwork/backdrop')`
-        : '';
+      const bgStyle = `background-image:url('/api/movies/${encodeURIComponent(f.id)}/artwork/backdrop')`;
       const hasResume = f.progress && f.progress.position_secs > 10 && !f.progress.completed;
       const playLabel = hasResume ? `Resume · ${formatDuration(f.progress.position_secs)}` : 'Play';
       const metaParts = [
@@ -233,27 +246,29 @@
       ].filter(Boolean);
 
       heroHtml = `
-        <section class="hero">
-          <div class="hero-backdrop" style="${bgStyle}"></div>
-          <div class="hero-inner">
-            <div class="hero-content">
-              <h1 class="hero-title">${esc(f.title)}</h1>
-              <div class="hero-meta">
-                ${metaParts.map((p) => `<span>${esc(p)}</span>`).join('<span>·</span>')}
-                ${resBadge(f) ? `<span class="badge">${resBadge(f)}</span>` : ''}
-                ${f.primary_audio_codec ? `<span class="badge">${esc(f.primary_audio_codec.toUpperCase())}</span>` : ''}
-              </div>
-              ${f.overview ? `<p class="hero-overview">${esc(f.overview)}</p>` : ''}
-              <div class="hero-actions">
-                <a class="btn btn-primary" href="/player.html?id=${encodeURIComponent(f.id)}">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4l15 8-15 8z"/></svg>
-                  ${esc(playLabel)}
-                </a>
-                <button class="btn btn-secondary" type="button" data-movie-id="${esc(f.id)}">Details</button>
+        <div class="hero-wrap">
+          <section class="hero">
+            <div class="hero-backdrop" style="${bgStyle}"></div>
+            <div class="hero-inner">
+              <div class="hero-content">
+                <h1 class="hero-title">${esc(f.title)}</h1>
+                <div class="hero-meta">
+                  ${metaParts.map((p) => `<span>${esc(p)}</span>`).join('<span>·</span>')}
+                  ${resBadge(f) ? `<span class="badge">${resBadge(f)}</span>` : ''}
+                  ${f.primary_audio_codec ? `<span class="badge">${esc(f.primary_audio_codec.toUpperCase())}</span>` : ''}
+                </div>
+                ${f.overview ? `<p class="hero-overview">${esc(f.overview)}</p>` : ''}
+                <div class="hero-actions">
+                  <a class="btn btn-primary" href="/player.html?id=${encodeURIComponent(f.id)}">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4l15 8-15 8z"/></svg>
+                    ${esc(playLabel)}
+                  </a>
+                  <button class="btn btn-secondary" type="button" data-movie-id="${esc(f.id)}">Details</button>
+                </div>
               </div>
             </div>
-          </div>
-        </section>`;
+          </section>
+        </div>`;
     } else {
       heroHtml = `
         <section class="container page-header">
@@ -511,9 +526,7 @@
     content.innerHTML = `<div class="modal-body" style="padding:36px 24px;"><p>Loading…</p></div>`;
     try {
       const m = await api(`/api/movies/${encodeURIComponent(movieId)}`);
-      const bgStyle = m.has_backdrop
-        ? `background-image:url('/api/movies/${encodeURIComponent(m.id)}/artwork/backdrop')`
-        : '';
+      const bgStyle = `background-image:url('/api/movies/${encodeURIComponent(m.id)}/artwork/backdrop')`;
       const hasResume = m.progress && m.progress.position_secs > 10 && !m.progress.completed;
       const playUrl = `/player.html?id=${encodeURIComponent(m.id)}`;
 
