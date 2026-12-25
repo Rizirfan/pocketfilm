@@ -117,7 +117,7 @@ img { display: block; max-width: 100%; }
 }
 
 /* Layout */
-.app-main { padding: calc(var(--nav-h) + env(safe-area-inset-top) + 20px) 0 40px; min-height: 100dvh; }
+.app-main { padding: calc(var(--nav-h) + env(safe-area-inset-top) + 20px) 0 40px; min-height: 100vh; min-height: 100dvh; }
 .container { max-width: var(--max-w); margin: 0 auto; padding: 0 var(--pad-x); }
 
 /* Minimal title list: title to click, small muted meta on the same row */
@@ -187,7 +187,7 @@ img { display: block; max-width: 100%; }
 }
 .toast[hidden] { display: none; }
 .offline-body {
-  min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 20px;
+  min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 20px;
 }
 .offline-card {
   width: min(400px, 100%); background: var(--bg-elevated);
@@ -198,7 +198,7 @@ img { display: block; max-width: 100%; }
 .offline-card p { color: var(--text-muted); }
 
 /* Player (default player: play/seek/volume/speed + audio, subtitles, quality — no download) */
-.player-body { background: #000; margin: 0; overflow: hidden; height: 100dvh; width: 100vw; }
+.player-body { background: #000; margin: 0; overflow: hidden; height: 100vh; height: 100dvh; width: 100%; }
 .player-shell { position: relative; width: 100%; height: 100%; background: #000; }
 .player-video { width: 100%; height: 100%; object-fit: contain; background: #000; }
 .player-overlay {
@@ -213,7 +213,8 @@ img { display: block; max-width: 100%; }
 }
 .player-shell.idle .player-top, .player-shell.idle .player-bottom { pointer-events: none; }
 .player-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.player-title-wrap { min-width: 0; }
+.player-top .controls-group { flex-wrap: nowrap; min-width: 0; }
+.player-title-wrap { flex: 1; min-width: 0; }
 .player-title { font-size: 1rem; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .player-mode { font-size: 0.74rem; color: var(--accent); }
 .seek-wrap { position: relative; padding: 12px 0; cursor: pointer; }
@@ -266,10 +267,56 @@ button, a { touch-action: manipulation; }
 
 /* Mobile */
 @media (max-width: 640px) {
-  .brand span:last-child { display: none; }
+  :root { --nav-h: 108px; }
+
+  /* Two-row header: brand + actions on row 1, full-width search on row 2.
+     (One-row squeezed the search box to ~50-90px on phones.) */
+  .topbar { height: auto; min-height: calc(var(--nav-h) + env(safe-area-inset-top)); }
+  .topbar-inner { flex-wrap: wrap; align-content: center; row-gap: 8px; padding-top: 10px; padding-bottom: 10px; }
+  .brand { order: 1; }
+  .topbar-actions { order: 2; margin-left: auto; }
   #scan-btn { padding: 0 12px; }
+  .search-bar { order: 3; flex: 1 1 100%; }
+  /* 16px form text prevents iOS Safari auto-zoom on focus. */
+  .search-bar input, .field input, .field select { font-size: 16px; }
+
+  /* Bigger tap targets for the title list. */
+  .movie-link { min-height: 56px; padding: 14px 4px; }
+
+  /* Player: transport row, then a select row with proper touch targets. */
   #vol-input { display: none; }
-  .controls-row { flex-direction: column; align-items: stretch; gap: 6px; }
-  .controls-group { flex-wrap: wrap; justify-content: space-between; }
-  .ctrl-select { flex: 1; min-width: 0; max-width: none; }
+  .player-top, .player-bottom {
+    padding-left: max(10px, env(safe-area-inset-left));
+    padding-right: max(10px, env(safe-area-inset-right));
+  }
+  .controls-row { flex-direction: column; align-items: stretch; gap: 6px; flex-wrap: nowrap; }
+  .controls-group { flex-wrap: nowrap; justify-content: space-between; min-width: 0; }
+  .controls-row .controls-group:last-child { gap: 6px; }
+  .ctrl-select { flex: 1 1 0; min-width: 0; max-width: none; min-height: 44px; font-size: 0.85rem; }
+  #sel-speed { flex: 0 1 58px; }
+  .ctrl-btn { padding: 0 6px; }
+  .player-banner { bottom: 150px; left: 10px; right: 10px; }
+}
+
+@media (max-width: 380px) {
+  .brand span:last-child { display: none; }
+}
+
+/* Landscape phones (how video is usually watched): keep controls to one row
+   so they don't cover ~40% of the short screen height. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .player-top, .player-bottom {
+    padding-top: max(8px, env(safe-area-inset-top));
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+  }
+  .player-mode { display: none; }
+  .seek-wrap { padding: 8px 0; }
+  .controls-row { flex-direction: row; flex-wrap: nowrap; gap: 6px; }
+  .controls-group { flex-wrap: nowrap; min-width: 0; }
+  #vol-input { display: none; }
+  .ctrl-select { flex: 1 1 0; min-width: 0; max-width: 170px; min-height: 40px; }
+  #sel-speed { flex: 0 1 54px; }
+  .player-banner { bottom: 84px; }
 }
