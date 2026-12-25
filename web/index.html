@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0c10">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>PocketFilm</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <!-- Auth / Initial Setup Gate -->
+  <section id="auth-screen" class="auth-screen" hidden>
+    <form id="auth-form" class="auth-card" autocomplete="on">
+      <div class="brand-mark large" aria-hidden="true"></div>
+      <h1 id="auth-title">Sign in to PocketFilm</h1>
+      <p id="auth-subtitle">Enter your account credentials to access your library.</p>
+      <div class="field">
+        <label for="auth-username">Username</label>
+        <input id="auth-username" name="username" type="text" required minlength="3" maxlength="32" autocomplete="username">
+      </div>
+      <div id="auth-display-wrap" class="field" hidden>
+        <label for="auth-display">Display name</label>
+        <input id="auth-display" name="display_name" type="text" maxlength="64" placeholder="Your name">
+      </div>
+      <div class="field">
+        <label for="auth-password">Password</label>
+        <input id="auth-password" name="password" type="password" required minlength="8" autocomplete="current-password">
+      </div>
+      <p id="auth-error" class="error-text" role="alert"></p>
+      <button id="auth-submit" class="btn btn-primary" type="submit" style="width:100%;margin-top:8px;">Sign In</button>
+    </form>
+  </section>
+
+  <!-- Main App Shell -->
+  <div id="app-shell" hidden>
+    <header id="topbar" class="topbar">
+      <div class="topbar-left">
+        <a href="#home" class="brand" data-view="home" aria-label="PocketFilm Home">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span>PocketFilm</span>
+        </a>
+        <nav class="nav-links" aria-label="Primary">
+          <button class="nav-link" data-view="home">Home</button>
+          <button class="nav-link" data-view="movies">Movies</button>
+          <button class="nav-link" data-view="recent">Recently Added</button>
+          <button class="nav-link" data-view="continue">Continue Watching</button>
+          <button class="nav-link" data-view="library">My Library</button>
+          <button class="nav-link" data-view="search">Search</button>
+          <button class="nav-link" data-view="settings">Settings</button>
+        </nav>
+      </div>
+      <div class="topbar-right">
+        <button class="icon-btn" data-view="search" aria-label="Search">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        </button>
+        <button class="icon-btn" data-view="settings" aria-label="Settings">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09c-.658.003-1.25.396-1.51 1z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main id="app-main" class="app-main" tabindex="-1"></main>
+
+    <nav class="bottom-nav" aria-label="Mobile navigation">
+      <button data-view="home">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5 12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>
+        <span>Home</span>
+      </button>
+      <button data-view="movies">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 12h18"/></svg>
+        <span>Movies</span>
+      </button>
+      <button data-view="library">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5V5a2 2 0 0 1 2-2h14v17H6a2 2 0 0 0-2 2z"/></svg>
+        <span>Library</span>
+      </button>
+      <button data-view="search">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <span>Search</span>
+      </button>
+      <button data-view="settings">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+        <span>Settings</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Movie Details Modal -->
+  <div id="detail-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="detail-title" hidden>
+    <div class="modal-panel">
+      <button id="detail-close" class="modal-close" aria-label="Close details">&times;</button>
+      <div id="detail-content"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>
