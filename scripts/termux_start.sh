@@ -108,7 +108,7 @@ if [ -n "${WIFI_URL:-}" ]; then
     qrencode -t ANSIUTF8 -m 2 "$WIFI_URL" || true
     echo ""
   else
-    echo "  Tip: install qrencode for a terminal QR code: pkg install -y qrencode"
+    echo "  Tip: install libqrencode for a terminal QR code: pkg install -y libqrencode"
     echo ""
   fi
 else
