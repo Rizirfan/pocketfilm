@@ -80,6 +80,16 @@ detect_tailscale_ip() {
 }
 
 WIFI_IP="$(detect_wifi_ip)"
+# At boot, Wi-Fi is often not associated yet (the "wrong/no IP" report).
+# Retry for up to ~12s before giving up — the Rust server now also logs the
+# detected LAN address itself and exposes it via /api/health.
+if [ -z "$WIFI_IP" ]; then
+  for _ in 1 2 3 4; do
+    sleep 3
+    WIFI_IP="$(detect_wifi_ip)"
+    [ -n "$WIFI_IP" ] && break
+  done
+fi
 TS_IP="$(detect_tailscale_ip)"
 
 if command -v termux-wake-lock >/dev/null 2>&1; then
