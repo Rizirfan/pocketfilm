@@ -11,7 +11,11 @@
 </head>
 <body class="player-body">
   <div id="player-shell" class="player-shell">
-    <video id="video" class="player-video" playsinline preload="metadata" crossorigin="use-credentials"></video>
+    <video id="video" class="player-video" playsinline webkit-playsinline preload="metadata"></video>
+
+    <button id="center-play" class="center-play" aria-label="Play" hidden>
+      <svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4l15 8-15 8z"/></svg>
+    </button>
 
     <div id="spinner" class="player-spinner" hidden aria-label="Buffering"></div>
 

@@ -86,6 +86,13 @@
     $('#icon-play').innerHTML = video.paused
       ? '<path d="M6 4l15 8-15 8z"/>'
       : '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>';
+    const cp = $('#center-play');
+    if (cp) cp.hidden = !video.paused || !video.src;
+  }
+
+  function safePlay() {
+    const p = video.play();
+    if (p && typeof p.catch === 'function') p.catch(() => { updatePlayIcon(); });
   }
 
   function saveProgress(force = false) {
@@ -268,8 +275,16 @@
   });
 
   // Controls
-  $('#btn-play').addEventListener('click', () => (video.paused ? video.play() : video.pause()));
-  video.addEventListener('click', () => (video.paused ? video.play() : video.pause()));
+  $('#btn-play').addEventListener('click', () => (video.paused ? safePlay() : video.pause()));
+  const centerPlay = $('#center-play');
+  if (centerPlay) centerPlay.addEventListener('click', () => { safePlay(); wakeControls(); });
+  video.addEventListener('click', () => {
+    if (shell.classList.contains('idle')) {
+      wakeControls();
+    } else {
+      video.paused ? safePlay() : video.pause();
+    }
+  });
   $('#btn-back').addEventListener('click', () => { video.currentTime = Math.max(0, video.currentTime - 10); wakeControls(); });
   $('#btn-fwd').addEventListener('click', () => { video.currentTime = Math.min(video.duration || 1e9, video.currentTime + 10); wakeControls(); });
   $('#btn-mute').addEventListener('click', () => { video.muted = !video.muted; });
