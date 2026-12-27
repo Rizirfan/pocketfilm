@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Image,
   Pressable,
   StyleSheet,
@@ -12,6 +11,7 @@ import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackIcon, PauseIcon, PlayIcon } from '@/components/Icons';
+import { showAppAlert } from '@/components/AppAlert';
 import {
   PocketGalleryVideoView,
   type NativeVideoStatusEvent,
@@ -83,12 +83,12 @@ export default function RemoteViewerScreen() {
     try {
       const res = await downloadRemoteOriginal(config, token, item);
       if (res.ok && res.data) {
-        Alert.alert(
+        showAppAlert(
           'Download Complete',
           `Saved ${formatBytes(res.data.bytesWritten)} to:\n${res.data.outputPath}\nSHA-256 verified.`
         );
       } else {
-        Alert.alert('Download Failed', res.error ?? 'Could not download file.');
+        showAppAlert('Download Failed', res.error ?? 'Could not download file.');
       }
     } finally {
       setDownloading(false);

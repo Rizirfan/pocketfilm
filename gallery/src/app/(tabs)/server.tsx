@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   AppState,
   Image,
   LayoutAnimation,
@@ -16,11 +15,12 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TopBar } from '@/components/TopBar';
 import { BrandLogo } from '@/components/BrandLogo';
 import { CategoryTabs, type CategoryFilter } from '@/components/CategoryTabs';
+import { showAppAlert } from '@/components/AppAlert';
 import {
   CheckCircleIcon,
   ChevronDownIcon,
@@ -31,7 +31,6 @@ import {
   LibraryIcon,
   LockIcon,
   PlayIcon,
-  PlusIcon,
   QrCodeIcon,
   RefreshIcon,
   ServerIcon,
@@ -67,6 +66,7 @@ import {
   type UploadableMediaInput,
 } from '@/services/pocketnode';
 import { useGallery } from '@/store/galleryStore';
+import { useServerQuickActions } from '@/store/serverQuickActions';
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { MIN_TOUCH_TARGET } from '@/theme/tokens';
 import type { ServerConnectionState } from '@/types/media';
@@ -92,7 +92,14 @@ export default function ServerScreen() {
   const [remoteStorage, setRemoteStorage] = useState<RemoteStorageSummary | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [dropdownOpen, setDropdownOpen] = useState(false);
-  const [fabOpen, setFabOpen] = useState(false);
+  const { open: fabOpen, setOpen: setFabOpen } = useServerQuickActions();
+
+  // Close the quick-actions menu whenever the user leaves the Server tab.
+  useFocusEffect(
+    useCallback(() => {
+      return () => setFabOpen(false);
+    }, [setFabOpen])
+  );
 
   const syncInFlightRef = useRef(false);
   const hasSyncedOnceRef = useRef(false);
@@ -277,11 +284,11 @@ export default function ServerScreen() {
   const handleSaveManual = async () => {
     const cleanEndpoint = normalizeServerEndpoint(inputEndpoint);
     if (!cleanEndpoint) {
-      Alert.alert('Invalid Address', 'Enter a valid server address such as http://192.168.1.50:8080');
+      showAppAlert('Invalid Address', 'Enter a valid server address such as http://192.168.1.50:8080');
       return;
     }
     if (!inputUsername.trim() || !inputPassword) {
-      Alert.alert('Credentials Required', 'Enter your PocketNode username and password.');
+      showAppAlert('Credentials Required', 'Enter your PocketNode username and password.');
       return;
     }
 
@@ -293,7 +300,7 @@ export default function ServerScreen() {
         inputPassword
       );
       if (!loginRes.ok) {
-        Alert.alert('Login Failed', loginRes.error ?? 'Invalid username or password.');
+        showAppAlert('Login Failed', loginRes.error ?? 'Invalid username or password.');
         return;
       }
 
@@ -328,19 +335,19 @@ export default function ServerScreen() {
         setUploadProgressText(`Uploading ${done} / ${total}...`);
       });
       if (res.uploaded > 0 && res.failed === 0) {
-        Alert.alert(
+        showAppAlert(
           'Upload Complete',
           `Uploaded ${res.uploaded} item(s) from ${sourceLabel} to ${config.serverName}.`
         );
         connectAndSync(config, token, true).catch(() => {});
       } else if (res.uploaded > 0) {
-        Alert.alert(
+        showAppAlert(
           'Partial Upload',
           `Uploaded ${res.uploaded}, ${res.failed} failed${res.error ? ` (${res.error})` : ''}.`
         );
         connectAndSync(config, token, true).catch(() => {});
       } else {
-        Alert.alert('Upload Failed', res.error ?? 'Could not upload selected media.');
+        showAppAlert('Upload Failed', res.error ?? 'Could not upload selected media.');
       }
     } finally {
       setUploadProgressText(null);
@@ -354,7 +361,7 @@ export default function ServerScreen() {
       if (!picked || picked.length === 0) return;
       await runBatchUpload(picked, 'Device Gallery');
     } catch (e) {
-      Alert.alert(
+      showAppAlert(
         'Device Gallery Picker',
         e instanceof Error ? e.message : 'Unable to pick photos or videos.'
       );
@@ -378,7 +385,7 @@ export default function ServerScreen() {
   const handleQrPayload = async (rawValue: string) => {
     const parsed = parsePairingPayload(rawValue);
     if (!parsed) {
-      Alert.alert('Invalid QR Code', 'QR code does not contain a valid PocketNode pairing payload.');
+      showAppAlert('Invalid QR Code', 'QR code does not contain a valid PocketNode pairing payload.');
       return;
     }
     setQrModalOpen(false);
@@ -389,7 +396,7 @@ export default function ServerScreen() {
   };
 
   const handleDisconnect = () => {
-    Alert.alert(
+    showAppAlert(
       'Disconnect PocketNode?',
       'Removes saved server credentials from Android Keystore. Local media is untouched.',
       [
@@ -427,11 +434,6 @@ export default function ServerScreen() {
   const toggleDropdown = () => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setDropdownOpen((prev) => !prev);
-  };
-
-  const toggleFab = () => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    setFabOpen((prev) => !prev);
   };
 
   const closeFab = () => setFabOpen(false);
@@ -1119,7 +1121,7 @@ export default function ServerScreen() {
         ) : null}
       </ScrollView>
 
-      {/* Floating '+' quick actions — rendered only on this Server screen. */}
+      {/* Quick-actions menu for the '+' nav button — rendered only on this Server screen. */}
       <View
         pointerEvents="box-none"
         style={[
@@ -1176,39 +1178,6 @@ export default function ServerScreen() {
             )}
           </View>
         ) : null}
-
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={
-            fabOpen
-              ? 'Close server quick actions'
-              : config
-                ? 'Open server quick actions: upload or sync'
-                : 'Open server quick actions: connect or pair'
-          }
-          accessibilityState={{ expanded: fabOpen, disabled: Boolean(uploadProgressText) }}
-          disabled={Boolean(uploadProgressText)}
-          onPress={toggleFab}
-          style={({ pressed }) => [
-            styles.fabMain,
-            {
-              backgroundColor: theme.colors.accent,
-              opacity: pressed ? 0.85 : 1,
-            },
-          ]}
-        >
-          {uploadProgressText ? (
-            <ActivityIndicator size="small" color="#FFFFFF" />
-          ) : (
-            <View
-              style={{
-                transform: [{ rotate: fabOpen ? '45deg' : '0deg' }],
-              }}
-            >
-              <PlusIcon color="#FFFFFF" size={26} />
-            </View>
-          )}
-        </Pressable>
       </View>
 
       <Modal
@@ -1804,18 +1773,6 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 4 },
     elevation: 8,
-  },
-  fabMain: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000000',
-    shadowOpacity: 0.22,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 5 },
-    elevation: 10,
   },
   modalBackdrop: {
     flex: 1,

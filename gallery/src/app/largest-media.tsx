@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Image,
   Pressable,
   RefreshControl,
@@ -13,6 +12,7 @@ import {
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EmptyState } from '@/components/EmptyState';
+import { showAppAlert } from '@/components/AppAlert';
 import { StorageIcon, TrashIcon } from '@/components/Icons';
 import {
   getIndexedStorageBreakdown,
@@ -83,7 +83,7 @@ export default function LargestMediaScreen() {
   }, [loadLargest]);
 
   const handleDelete = (item: MediaItem) => {
-    Alert.alert(
+    showAppAlert(
       'Delete Large File?',
       `Remove "${item.filename}" (${formatBytes(item.sizeBytes)}) from your device?`,
       [

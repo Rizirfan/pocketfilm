@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Alert,
   Image,
   Pressable,
   RefreshControl,
@@ -12,6 +11,7 @@ import {
 import { Stack } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EmptyState } from '@/components/EmptyState';
+import { showAppAlert } from '@/components/AppAlert';
 import { TrashIcon } from '@/components/Icons';
 import { useGallery } from '@/store/galleryStore';
 import { useAppTheme } from '@/theme/ThemeProvider';
@@ -43,7 +43,7 @@ export default function TrashScreen() {
 
   const handleEmptyTrash = () => {
     if (trashItemsList.length === 0) return;
-    Alert.alert(
+    showAppAlert(
       'Empty Trash?',
       `Permanently delete ${trashItemsList.length} ${trashItemsList.length === 1 ? 'item' : 'items'}? This cannot be undone.`,
       [

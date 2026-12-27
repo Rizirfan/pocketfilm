@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Image,
   Modal,
@@ -15,6 +14,7 @@ import {
 import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { showAppAlert } from '@/components/AppAlert';
 import {
   BackIcon,
   CloseIcon,
@@ -123,7 +123,7 @@ export default function MediaViewerScreen() {
 
   const handleDelete = useCallback(() => {
     if (!currentItem) return;
-    Alert.alert(
+    showAppAlert(
       'Move to Trash?',
       `"${currentItem.filename}" will stay in Trash for 30 days before permanent deletion.`,
       [
@@ -380,7 +380,7 @@ export default function MediaViewerScreen() {
                   setSendingToServer(true);
                   shareLocalItemsToPocketNode([currentItem])
                     .then((res) => {
-                      Alert.alert(
+                      showAppAlert(
                         'PocketNode',
                         res.uploaded > 0
                           ? `Sent "${currentItem.filename}" to your PocketNode server.`

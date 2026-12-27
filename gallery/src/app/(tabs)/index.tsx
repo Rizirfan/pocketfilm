@@ -1,7 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   StyleSheet,
   Text,
@@ -15,6 +14,7 @@ import { MediaGrid } from '@/components/MediaGrid';
 import { SelectionBar } from '@/components/SelectionBar';
 import { BrandLogo } from '@/components/BrandLogo';
 import { CategoryTabs, type CategoryFilter } from '@/components/CategoryTabs';
+import { showAppAlert } from '@/components/AppAlert';
 import {
   CloseIcon,
   SearchIcon,
@@ -327,7 +327,16 @@ export default function LibraryScreen() {
         />
       ) : isLoadingInitial && mediaItems.length === 0 ? (
         <View style={styles.loadingState}>
-          <ActivityIndicator size="large" color={theme.colors.accent} />
+          <BrandLogo
+            variant="stacked"
+            size={64}
+            subtitle="LOADING YOUR LIBRARY"
+          />
+          <ActivityIndicator
+            size="small"
+            color={theme.colors.accent}
+            style={{ marginTop: 14 }}
+          />
         </View>
       ) : filteredItems.length === 0 ? (
         <EmptyState
@@ -372,7 +381,7 @@ export default function LibraryScreen() {
             shareLocalItemsToPocketNode(selectedItems)
               .then((res) => {
                 clearSelection();
-                Alert.alert(
+                showAppAlert(
                   'PocketNode Transfer',
                   res.failed === 0
                     ? `Shared ${res.uploaded} item(s) to your home server.`

@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HeartIcon, ServerIcon, ShareIcon, TrashIcon } from '@/components/Icons';
+import { showAppAlert } from '@/components/AppAlert';
 import { loadPairedServer } from '@/services/pocketnode';
 import { useAppTheme } from '@/theme/ThemeProvider';
 import { MIN_TOUCH_TARGET } from '@/theme/tokens';
@@ -38,7 +39,7 @@ export function SelectionBar({
 
   const confirmDelete = () => {
     if (count === 0) return;
-    Alert.alert(
+    showAppAlert(
       `Move ${count} ${count === 1 ? 'item' : 'items'} to Trash?`,
       'Items in Trash are automatically deleted after 30 days.',
       [

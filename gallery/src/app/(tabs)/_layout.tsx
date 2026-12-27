@@ -6,9 +6,14 @@ import { useAppTheme } from '@/theme/ThemeProvider';
 import {
   AlbumsIcon,
   LibraryIcon,
+  PlusIcon,
   ServerIcon,
   StorageIcon,
 } from '@/components/Icons';
+import {
+  ServerQuickActionsProvider,
+  useServerQuickActions,
+} from '@/store/serverQuickActions';
 
 type TabBarRenderProps = Parameters<
   NonNullable<React.ComponentProps<typeof Tabs>['tabBar']>
@@ -156,6 +161,13 @@ function FloatingAppleTabBar({
 }: TabBarRenderProps) {
   const { theme } = useAppTheme();
   const insets = useSafeAreaInsets();
+  const { open: quickActionsOpen, toggle: toggleQuickActions } =
+    useServerQuickActions();
+  const isServerFocused = state.routes[state.index]?.name === 'server';
+  const capsuleColor =
+    theme.mode === 'dark'
+      ? 'rgba(37, 37, 41, 0.96)'
+      : 'rgba(255, 255, 255, 0.96)';
   const indicatorX = useRef(
     new Animated.Value(state.index * (PILL_WIDTH + PILL_GAP))
   ).current;
@@ -177,14 +189,12 @@ function FloatingAppleTabBar({
         { bottom: Math.max(insets.bottom, 12) },
       ]}
     >
+      <View style={styles.navRow}>
       <View
         style={[
           styles.floatingCapsule,
           {
-            backgroundColor:
-              theme.mode === 'dark'
-                ? 'rgba(37, 37, 41, 0.96)'
-                : 'rgba(255, 255, 255, 0.96)',
+            backgroundColor: capsuleColor,
             borderColor: theme.colors.border,
           },
         ]}
@@ -236,12 +246,60 @@ function FloatingAppleTabBar({
           })}
         </View>
       </View>
+
+      {isServerFocused ? (
+        <View
+          style={[
+            styles.floatingCapsule,
+            styles.plusCapsule,
+            {
+              backgroundColor: capsuleColor,
+              borderColor: theme.colors.border,
+            },
+          ]}
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              quickActionsOpen
+                ? 'Close server quick actions'
+                : 'Open server quick actions'
+            }
+            accessibilityState={{ expanded: quickActionsOpen }}
+            onPress={toggleQuickActions}
+            style={({ pressed }) => [
+              styles.pillSlot,
+              pressed && styles.plusPressed,
+            ]}
+          >
+            <View
+              pointerEvents="none"
+              style={[
+                styles.plusIndicator,
+                quickActionsOpen && {
+                  backgroundColor: theme.colors.accentSubtle,
+                },
+              ]}
+            >
+              <View
+                style={{
+                  transform: [{ rotate: quickActionsOpen ? '45deg' : '0deg' }],
+                }}
+              >
+                <PlusIcon color={theme.colors.accent} size={22} />
+              </View>
+            </View>
+          </Pressable>
+        </View>
+      ) : null}
+      </View>
     </View>
   );
 }
 
 export default function TabsLayout() {
   return (
+    <ServerQuickActionsProvider>
     <Tabs
       screenOptions={{ headerShown: false }}
       tabBar={(props) => <FloatingAppleTabBar {...props} />}
@@ -275,6 +333,7 @@ export default function TabsLayout() {
         }}
       />
     </Tabs>
+    </ServerQuickActionsProvider>
   );
 }
 
@@ -310,6 +369,24 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   pillSlot: {
+    width: PILL_WIDTH,
+    height: PILL_HEIGHT,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  navRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  plusCapsule: {
+    padding: 5,
+  },
+  plusPressed: {
+    opacity: 0.7,
+  },
+  plusIndicator: {
     width: PILL_WIDTH,
     height: PILL_HEIGHT,
     borderRadius: 999,
