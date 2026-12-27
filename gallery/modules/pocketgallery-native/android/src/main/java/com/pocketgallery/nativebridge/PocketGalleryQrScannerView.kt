@@ -46,6 +46,8 @@ class PocketGalleryQrScannerView(
   private var isActive = true
   private val scanningPaused = AtomicBoolean(false)
   private var lastFrameMs = 0L
+  private var lastScannedText: String? = null
+  private var lastScannedAtMs = 0L
 
   init {
     addView(textureView)
@@ -119,8 +121,19 @@ class PocketGalleryQrScannerView(
         val bitmap = BinaryBitmap(HybridBinarizer(source))
         try {
           val result = reader.decodeWithState(bitmap)
-          if (result != null && scanningPaused.compareAndSet(false, true)) {
-            onQrScanned(mapOf("value" to result.text))
+          if (result != null) {
+            val text = result.text
+            val nowMs = System.currentTimeMillis()
+            val isDuplicate =
+              text == lastScannedText && nowMs - lastScannedAtMs < 10_000L
+            if (!isDuplicate && scanningPaused.compareAndSet(false, true)) {
+              lastScannedText = text
+              lastScannedAtMs = nowMs
+              onQrScanned(mapOf("value" to text))
+              // Resume scanning shortly afterwards so a fresh QR can be
+              // scanned if this one was invalid or expired.
+              textureView.postDelayed({ scanningPaused.set(false) }, 3_000L)
+            }
           }
         } catch (_: Exception) {
           // No QR code found in this frame.

@@ -51,6 +51,7 @@ import {
 import {
   buildThumbnailUrl,
   clearPairedServer,
+  exchangeQrPairingCode,
   isTailscaleEndpoint,
   loadPairedServer,
   loginPocketNodeWithPassword,
@@ -388,11 +389,42 @@ export default function ServerScreen() {
       showAppAlert('Invalid QR Code', 'QR code does not contain a valid PocketNode pairing payload.');
       return;
     }
+
+    let resolvedConfig = parsed.config;
+    let resolvedToken = parsed.token;
+    let refreshToken: string | undefined;
+
+    if (!resolvedToken && parsed.pairingCode) {
+      const exchange = await exchangeQrPairingCode(
+        parsed.config.endpoint,
+        parsed.pairingCode,
+        parsed.config.username
+      );
+      if (!exchange.ok || !exchange.token) {
+        showAppAlert(
+          'Pairing Failed',
+          exchange.error ??
+            'The pairing code could not be exchanged. It may have expired — generate a fresh QR code on the server and scan it again.'
+        );
+        return;
+      }
+      resolvedToken = exchange.token;
+      refreshToken = exchange.refreshToken;
+      if (exchange.profile) {
+        resolvedConfig = {
+          ...resolvedConfig,
+          username: exchange.profile.username ?? resolvedConfig.username,
+          displayName: exchange.profile.displayName ?? resolvedConfig.displayName,
+          userRole: exchange.profile.role ?? resolvedConfig.userRole,
+        };
+      }
+    }
+
     setQrModalOpen(false);
-    await savePairedServer(parsed.config, parsed.token);
-    setConfig(parsed.config);
-    setToken(parsed.token || null);
-    connectAndSync(parsed.config, parsed.token || null, false).catch(() => {});
+    await savePairedServer(resolvedConfig, resolvedToken, refreshToken);
+    setConfig(resolvedConfig);
+    setToken(resolvedToken || null);
+    connectAndSync(resolvedConfig, resolvedToken || null, false).catch(() => {});
   };
 
   const handleDisconnect = () => {

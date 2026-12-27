@@ -57,6 +57,32 @@ test('parsePairingPayload parses QR URIs, JSON, and direct HTTPS URLs', () => {
 
   assert.equal(parsePairingPayload('ftp://192.168.1.1'), null);
   assert.equal(parsePairingPayload('not-a-payload'), null);
+
+  // PocketNode Agent JSON QR: server_url + pairing_code (exchange for a token).
+  const agentJson = parsePairingPayload(
+    '{"v":1,"server_url":"http://192.168.1.50:8443","pairing_code":"pair_abc123","expires_at":"2026-12-27T00:00:00Z","username":"irfan"}'
+  );
+  assert.ok(agentJson);
+  assert.equal(agentJson.config.endpoint, 'http://192.168.1.50:8443');
+  assert.equal(agentJson.pairingCode, 'pair_abc123');
+  assert.equal(agentJson.config.username, 'irfan');
+  assert.equal(agentJson.token, '');
+
+  // PocketNode deep link QR.
+  const deepLink = parsePairingPayload(
+    'pocketnode://pair?url=' +
+      encodeURIComponent('https://100.101.102.103:8443') +
+      '&code=pair_xyz789&username=irfan'
+  );
+  assert.ok(deepLink);
+  assert.equal(deepLink.config.endpoint, 'https://100.101.102.103:8443');
+  assert.equal(deepLink.pairingCode, 'pair_xyz789');
+
+  // Plain server URL with an embedded pairing code.
+  const plainWithCode = parsePairingPayload('http://192.168.1.50:8443?pair=pair_plain1');
+  assert.ok(plainWithCode);
+  assert.equal(plainWithCode.config.endpoint, 'http://192.168.1.50:8443');
+  assert.equal(plainWithCode.pairingCode, 'pair_plain1');
 });
 
 test('PocketNode URL builders construct v1 API routes safely', () => {

@@ -65,82 +65,103 @@ export function isTailscaleEndpoint(endpoint: string): boolean {
   );
 }
 
+export interface ParsedPairingPayload {
+  config: PairedServerConfig;
+  token: string;
+  /** One-time PocketNode pairing code (Agent QRs) to exchange for a token. */
+  pairingCode?: string;
+}
+
 /**
- * Parses QR pairing payloads in either:
- * - URI form: `pocketgallery://pair?endpoint=https://...&token=...&fp=...&name=...`
+ * Parses QR pairing payloads in any of the formats PocketNode produces:
+ * - Agent JSON: `{ "server_url": "...", "pairing_code": "...", "username": "..." }`
+ * - Deep link: `pocketnode://pair?url=...&code=...` (or legacy `pocketgallery://pair?endpoint=...&token=...`)
  * - JSON form: `{ "endpoint": "https://...", "token": "...", "fingerprint": "...", "name": "..." }`
+ * - Plain server URL, optionally with `?pair=CODE` or `#CODE`
  */
-export function parsePairingPayload(
-  raw: string
-): { config: PairedServerConfig; token: string } | null {
+export function parsePairingPayload(raw: string): ParsedPairingPayload | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
+
+  const buildResult = (
+    endpointRaw: string,
+    token: string,
+    pairingCode: string,
+    serverName: string,
+    fp: string,
+    username: string
+  ): ParsedPairingPayload | null => {
+    const endpoint =
+      normalizeServerEndpoint(endpointRaw) ??
+      endpointRaw.trim().replace(/\/+$/, '');
+    if (!endpoint.startsWith('http://') && !endpoint.startsWith('https://')) {
+      return null;
+    }
+    const cleanUsername = username.trim();
+    return {
+      config: {
+        id: 'primary',
+        serverName: serverName.trim() || 'PocketNode',
+        endpoint,
+        certificateFingerprint: fp,
+        viaTailscale: isTailscaleEndpoint(endpoint),
+        ...(cleanUsername ? { username: cleanUsername } : {}),
+      },
+      token,
+      pairingCode: pairingCode.trim() || undefined,
+    };
+  };
 
   try {
     if (trimmed.startsWith('{')) {
       const json = JSON.parse(trimmed) as Record<string, unknown>;
-      const endpoint = String(json.endpoint ?? json.url ?? '')
-        .trim()
-        .replace(/\/+$/, '');
-      if (!endpoint.startsWith('http://') && !endpoint.startsWith('https://')) {
-        return null;
-      }
-      const token = String(json.token ?? '');
-      const fp = String(
-        json.certificateFingerprint ?? json.fingerprint ?? json.fp ?? ''
+      return buildResult(
+        String(
+          json.endpoint ??
+            json.url ??
+            json.server_url ??
+            json.serverUrl ??
+            ''
+        ),
+        String(json.token ?? json.access_token ?? json.session_token ?? ''),
+        String(json.pairing_code ?? json.pairingCode ?? json.code ?? ''),
+        String(json.serverName ?? json.name ?? 'PocketNode'),
+        String(json.certificateFingerprint ?? json.fingerprint ?? json.fp ?? ''),
+        String(json.username ?? json.target_username ?? '')
       );
-      const serverName = String(json.serverName ?? json.name ?? 'PocketNode');
-      return {
-        config: {
-          id: 'primary',
-          serverName,
-          endpoint,
-          certificateFingerprint: fp,
-          viaTailscale: isTailscaleEndpoint(endpoint),
-        },
-        token,
-      };
     }
 
-    if (
-      trimmed.startsWith('pocketgallery://') ||
-      trimmed.startsWith('https://') ||
-      trimmed.startsWith('http://')
-    ) {
-      if (trimmed.startsWith('pocketgallery://')) {
-        const queryIdx = trimmed.indexOf('?');
-        if (queryIdx === -1) return null;
-        const params = new URLSearchParams(trimmed.slice(queryIdx + 1));
-        const endpoint = (params.get('endpoint') ?? params.get('url') ?? '')
-          .trim()
-          .replace(/\/+$/, '');
-        if (!endpoint.startsWith('http://') && !endpoint.startsWith('https://')) {
-          return null;
-        }
-        return {
-          config: {
-            id: 'primary',
-            serverName: params.get('name') ?? 'PocketNode',
-            endpoint,
-            certificateFingerprint:
-              params.get('fp') ?? params.get('fingerprint') ?? '',
-            viaTailscale: isTailscaleEndpoint(endpoint),
-          },
-          token: params.get('token') ?? '',
-        };
-      }
+    if (trimmed.startsWith('pocketgallery://') || trimmed.startsWith('pocketnode://')) {
+      const queryIdx = trimmed.indexOf('?');
+      const params = new URLSearchParams(
+        queryIdx === -1 ? '' : trimmed.slice(queryIdx + 1)
+      );
+      return buildResult(
+        params.get('endpoint') ??
+          params.get('url') ??
+          params.get('server_url') ??
+          params.get('serverUrl') ??
+          '',
+        params.get('token') ?? params.get('access_token') ?? '',
+        params.get('code') ??
+          params.get('pairing_code') ??
+          params.get('pair') ??
+          '',
+        params.get('name') ?? 'PocketNode',
+        params.get('fp') ?? params.get('fingerprint') ?? '',
+        params.get('username') ?? params.get('target_username') ?? ''
+      );
+    }
 
-      const clean = trimmed.replace(/\/+$/, '');
-      return {
-        config: {
-          id: 'primary',
-          serverName: 'PocketNode',
-          endpoint: clean,
-          certificateFingerprint: '',
-          viaTailscale: isTailscaleEndpoint(clean),
-        },
-        token: '',
-      };
+    if (trimmed.startsWith('https://') || trimmed.startsWith('http://')) {
+      const urlToken = trimmed.split(/\s+/)[0] ?? '';
+      const codeMatch = urlToken.match(/[?&](?:pair|code)=([^&\s#]+)/);
+      const fragment = urlToken.includes('#')
+        ? urlToken.slice(urlToken.indexOf('#') + 1)
+        : '';
+      const pairingCode =
+        codeMatch?.[1] ?? (fragment && !fragment.includes('/') ? fragment : '');
+      return buildResult(urlToken, '', decodeURIComponent(pairingCode), 'PocketNode', '', '');
     }
   } catch {
     return null;

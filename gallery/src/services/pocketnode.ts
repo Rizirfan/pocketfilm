@@ -166,6 +166,105 @@ export async function loginPocketNodeWithPassword(
   return { ok: false, error: lastError };
 }
 
+export async function exchangeQrPairingCode(
+  endpoint: string,
+  pairingCode: string,
+  usernameHint?: string
+): Promise<{
+  ok: boolean;
+  token?: string;
+  refreshToken?: string;
+  profile?: ServerAuthProfile;
+  error?: string;
+}> {
+  const clean =
+    normalizeServerEndpoint(endpoint) ?? endpoint.trim().replace(/\/+$/, '');
+  const code = pairingCode.trim();
+  if (!clean || !code) {
+    return { ok: false, error: 'Missing server address or pairing code.' };
+  }
+
+  const deviceIdentifier = `pocketgallery-${Date.now().toString(36)}${Math.random()
+    .toString(36)
+    .slice(2, 8)}`;
+  const exchangePaths = ['/api/v1/auth/qr-exchange', '/api/auth/qr-exchange'];
+  let lastError = 'QR pairing failed';
+
+  for (const exchangePath of exchangePaths) {
+    try {
+      const resp = await fetch(`${clean}${exchangePath}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          pairing_code: code,
+          device_name: 'PocketGallery',
+          device_type: 'android',
+          device_identifier: deviceIdentifier,
+        }),
+      });
+
+      if (resp.status === 404 || resp.status === 405) {
+        lastError = `Endpoint not found (${exchangePath})`;
+        continue;
+      }
+
+      const data = (await resp.json().catch(() => ({}))) as {
+        access_token?: string;
+        token?: string;
+        session_token?: string;
+        refresh_token?: string;
+        user?: unknown;
+        error?: string | { message?: string };
+        message?: string;
+        detail?: string | { message?: string };
+      };
+
+      if (!resp.ok) {
+        const detailMsg =
+          typeof data.detail === 'string'
+            ? data.detail
+            : data.detail && typeof data.detail === 'object'
+              ? data.detail.message
+              : undefined;
+        const errorMsg =
+          detailMsg ??
+          (typeof data.error === 'string'
+            ? data.error
+            : data.error && typeof data.error === 'object'
+              ? data.error.message
+              : undefined) ??
+          data.message ??
+          `QR pairing failed (HTTP ${resp.status})`;
+        return { ok: false, error: errorMsg };
+      }
+
+      const cookieToken = extractSessionFromSetCookie(resp.headers.get('set-cookie'));
+      const resolvedToken =
+        data.access_token ?? data.token ?? data.session_token ?? cookieToken ?? '';
+      if (!resolvedToken) {
+        return { ok: false, error: 'Server did not return a session token.' };
+      }
+      const profile =
+        extractAuthProfile(data, usernameHint) ??
+        (usernameHint ? { username: usernameHint } : undefined);
+      return {
+        ok: true,
+        token: resolvedToken,
+        refreshToken:
+          typeof data.refresh_token === 'string' && data.refresh_token.trim()
+            ? data.refresh_token
+            : undefined,
+        profile,
+      };
+    } catch (e) {
+      lastError = e instanceof Error ? e.message : 'Unable to reach server';
+    }
+  }
+
+  return { ok: false, error: lastError };
+}
+
 export async function savePairedServer(
   config: PairedServerConfig,
   token: string,
